@@ -1,0 +1,57 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "powercables:block/storage_bank_tier_4"
+      }
+    },
+    {
+      "apply": {
+        "model": "powercables:block/storage_bank_tier_4_edge_down"
+      },
+      "when": {
+        "down": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "powercables:block/storage_bank_tier_4_edge_up"
+      },
+      "when": {
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "powercables:block/storage_bank_tier_4_edge_north"
+      },
+      "when": {
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "powercables:block/storage_bank_tier_4_edge_south"
+      },
+      "when": {
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "powercables:block/storage_bank_tier_4_edge_west"
+      },
+      "when": {
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "powercables:block/storage_bank_tier_4_edge_east"
+      },
+      "when": {
+        "east": "false"
+      }
+    }
+  ]
+}

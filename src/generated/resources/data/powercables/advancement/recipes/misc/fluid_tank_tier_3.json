@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_tier_2_tank": {
+      "conditions": {
+        "items": [
+          {
+            "items": "powercables:fluid_tank_tier_2"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "powercables:fluid_tank_tier_3"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_tier_2_tank"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "powercables:fluid_tank_tier_3"
+    ]
+  }
+}

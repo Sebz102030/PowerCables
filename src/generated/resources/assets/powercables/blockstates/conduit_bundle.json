@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "powercables:block/conduit_bundle"
+    }
+  }
+}

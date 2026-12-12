@@ -1,0 +1,7 @@
+{
+  "parent": "powercables:block/bank_edge_east",
+  "textures": {
+    "edge": "powercables:block/storage_bank_tier_5_edge",
+    "particle": "powercables:block/storage_bank_tier_5_edge"
+  }
+}

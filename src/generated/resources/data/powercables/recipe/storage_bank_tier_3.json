@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "powercables:storage_bank_tier_2"
+    },
+    "C": {
+      "item": "minecraft:diamond"
+    },
+    "E": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "pattern": [
+    "CEC",
+    "EBE",
+    "CEC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "powercables:storage_bank_tier_3"
+  }
+}

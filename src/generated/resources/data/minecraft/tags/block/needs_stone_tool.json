@@ -1,0 +1,12 @@
+{
+  "values": [
+    "powercables:storage_bank_tier_1",
+    "powercables:storage_bank_tier_2",
+    "powercables:storage_bank_tier_3",
+    "powercables:storage_bank_tier_4",
+    "powercables:storage_bank_tier_5",
+    "powercables:fluid_tank_tier_1",
+    "powercables:fluid_tank_tier_2",
+    "powercables:fluid_tank_tier_3"
+  ]
+}

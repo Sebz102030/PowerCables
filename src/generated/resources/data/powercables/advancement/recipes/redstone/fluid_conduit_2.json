@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_previous_conduit": {
+      "conditions": {
+        "items": [
+          {
+            "items": "powercables:fluid_conduit_1"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "powercables:fluid_conduit_2"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_previous_conduit"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "powercables:fluid_conduit_2"
+    ]
+  }
+}

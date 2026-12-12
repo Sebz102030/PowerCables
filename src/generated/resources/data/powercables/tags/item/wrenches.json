@@ -1,0 +1,25 @@
+{
+  "values": [
+    "powercables:wrench",
+    {
+      "id": "#c:tools/wrench",
+      "required": false
+    },
+    {
+      "id": "#c:wrenches",
+      "required": false
+    },
+    {
+      "id": "ae2:certus_quartz_wrench",
+      "required": false
+    },
+    {
+      "id": "ae2:nether_quartz_wrench",
+      "required": false
+    },
+    {
+      "id": "create:wrench",
+      "required": false
+    }
+  ]
+}

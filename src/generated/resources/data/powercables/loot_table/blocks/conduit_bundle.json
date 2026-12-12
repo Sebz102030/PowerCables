@@ -1,0 +1,4 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "powercables:blocks/conduit_bundle"
+}

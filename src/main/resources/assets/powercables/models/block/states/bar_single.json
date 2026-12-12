@@ -1,0 +1,125 @@
+{
+  "__comment": "Charge bar frame, single piece. NORTH face (z below 0 = outside). The purple fill is drawn by code between x 7 and 9.",
+  "textures": {
+    "particle": "powercables:block/bank_bar_frame",
+    "0": "powercables:block/bank_bar_frame"
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        2,
+        -1
+      ],
+      "to": [
+        7,
+        14,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#0"
+        },
+        "east": {
+          "texture": "#0"
+        },
+        "west": {
+          "texture": "#0"
+        },
+        "up": {
+          "texture": "#0"
+        },
+        "down": {
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "from": [
+        9,
+        2,
+        -1
+      ],
+      "to": [
+        10,
+        14,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#0"
+        },
+        "east": {
+          "texture": "#0"
+        },
+        "west": {
+          "texture": "#0"
+        },
+        "up": {
+          "texture": "#0"
+        },
+        "down": {
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        1,
+        -1
+      ],
+      "to": [
+        10,
+        2,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#0"
+        },
+        "east": {
+          "texture": "#0"
+        },
+        "west": {
+          "texture": "#0"
+        },
+        "up": {
+          "texture": "#0"
+        },
+        "down": {
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        14,
+        -1
+      ],
+      "to": [
+        10,
+        15,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#0"
+        },
+        "east": {
+          "texture": "#0"
+        },
+        "west": {
+          "texture": "#0"
+        },
+        "up": {
+          "texture": "#0"
+        },
+        "down": {
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

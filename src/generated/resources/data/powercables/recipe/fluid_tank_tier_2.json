@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:gold_ingot"
+    },
+    "E": {
+      "item": "minecraft:glass"
+    },
+    "T": {
+      "item": "powercables:fluid_tank_tier_1"
+    }
+  },
+  "pattern": [
+    "CEC",
+    "ETE",
+    "CEC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "powercables:fluid_tank_tier_2"
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "textures": {
+    "particle": "#edge"
+  },
+  "elements": [
+    {
+      "from": [
+        16.01,
+        0,
+        15
+      ],
+      "to": [
+        16.01,
+        16,
+        16
+      ],
+      "shade": true,
+      "faces": {
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#edge",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.01,
+        0,
+        15
+      ],
+      "to": [
+        -0.01,
+        16,
+        16
+      ],
+      "shade": true,
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#edge",
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        16.01,
+        15
+      ],
+      "to": [
+        16,
+        16.01,
+        16
+      ],
+      "shade": true,
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#edge",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        -0.01,
+        15
+      ],
+      "to": [
+        16,
+        -0.01,
+        16
+      ],
+      "shade": true,
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#edge",
+          "cullface": "down"
+        }
+      }
+    }
+  ]
+}
