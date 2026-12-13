@@ -7,6 +7,7 @@ import com.power.powercables.PowerCables;
 import com.power.powercables.conduit.ConduitBundleBlockEntity;
 import com.power.powercables.conduit.ConduitInstance;
 import com.power.powercables.conduit.ConduitPart;
+import com.power.powercables.conduit.ConduitKind;
 import com.power.powercables.conduit.IBundleExtension;
 import com.power.powercables.conduit.SideMode;
 import javax.annotation.Nullable;
@@ -37,6 +38,30 @@ public class ConduitBundleRenderer implements BlockEntityRenderer<ConduitBundleB
             ResourceLocation.fromNamespaceAndPath(PowerCables.MOD_ID, "textures/conduit/arrow_extract.png");
     public static final ResourceLocation ARROW_BOTH =
             ResourceLocation.fromNamespaceAndPath(PowerCables.MOD_ID, "textures/conduit/arrow_both.png");
+    /** End piece where a conduit meets an AE2 cable bus. */
+    public static final ResourceLocation AE2_CONNECTOR_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(PowerCables.MOD_ID, "textures/conduit/ae2_connector.png");
+
+    /** Item conduits: white mark drawn over the arrow, tinted with the side's colour channel. */
+    public static final ResourceLocation ARROW_CHANNEL =
+            ResourceLocation.fromNamespaceAndPath(PowerCables.MOD_ID, "textures/conduit/arrow_channel.png");
+    private static final int FACES_P = 1 | 2;
+    private static final int FACES_Q = 4 | 8;
+    /** Vertex colour for the next quads (render thread only); -1 = white. */
+    private static int tint = -1;
+
+    static int channelColor(int channel) {
+        return 0xFF000000 | net.minecraft.world.item.DyeColor.byId(channel).getTextureDiffuseColor();
+    }
+
+    private static void arrow(MultiBufferSource buffers, PoseStack poseStack, ResourceLocation texture, AABB arm,
+                              Direction side, int faces, double outset, int color, int light, int overlay) {
+        tint = color;
+        renderArrow(poseStack.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(texture)), arm, side, faces,
+                outset, light, overlay);
+        tint = -1;
+    }
+
     /** Max arrow length (1/16 block); it sits on the arm between the connector plate and the core. */
     private static final double ARROW_LENGTH = 5.0;
 
@@ -59,7 +84,7 @@ public class ConduitBundleRenderer implements BlockEntityRenderer<ConduitBundleB
                     continue;
                 }
                 if (!part.drop()) {
-                    String piece = part.connector() ? ConduitModels.CONNECTOR : part.side() == null ? ConduitModels.CORE : ConduitModels.ARM;
+                    String piece = part.ae2End() ? ConduitModels.AE2_CONNECTOR : part.connector() ? ConduitModels.CONNECTOR : part.side() == null ? ConduitModels.CORE : ConduitModels.ARM;
                     BakedModel model = ConduitModels.get(conduit.type(), piece);
                     if (model != null) {
                         poseStack.pushPose();
@@ -70,31 +95,53 @@ public class ConduitBundleRenderer implements BlockEntityRenderer<ConduitBundleB
                     }
                 }
                 VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(
-                        part.connector() ? CONNECTOR_TEXTURE : texture));
+                        part.ae2End() ? AE2_CONNECTOR_TEXTURE : part.connector() ? CONNECTOR_TEXTURE : texture));
                 for (AABB box : part.boxes()) {
                     renderBox(poseStack.last(), consumer, box, light, overlay);
                 }
             }
-            // insert / extract arrows on the arms that end at a block
+            // insert / extract arrows on the arms that end at a block (not for power and fluid conduits)
+            if (conduit.kind() == ConduitKind.POWER || conduit.kind() == ConduitKind.FLUID) {
+                continue;
+            }
+            boolean item = conduit.kind() == ConduitKind.ITEM;
             for (ConduitPart part : bundle.getParts()) {
-                if (part.kind() == conduit.kind() && part.extensionId() == null && !part.connector()
-                        && part.side() != null && conduit.hasEndpoint(part.side())) {
-                    SideMode mode = conduit.mode(part.side());
-                    ResourceLocation arrow = mode == SideMode.INSERT ? ARROW_INSERT
-                            : mode == SideMode.EXTRACT ? ARROW_EXTRACT : mode == SideMode.BOTH ? ARROW_BOTH : null;
-                    if (arrow != null && !part.boxes().isEmpty()) {
-                        renderArrow(poseStack.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(arrow)),
-                                part.boxes().get(0), part.side(), light, overlay);
-                    }
+                if (part.kind() != conduit.kind() || part.extensionId() != null || part.connector() || part.drop()
+                        || part.side() == null || !conduit.hasEndpoint(part.side()) || part.boxes().isEmpty()) {
+                    continue;
+                }
+                Direction side = part.side();
+                SideMode mode = conduit.mode(side);
+                AABB arm = part.boxes().get(0);
+                if (item && mode == SideMode.BOTH) {
+                    // two faces: extract arrow + input colour, the other two: insert arrow + output colour
+                    arrow(buffers, poseStack, ARROW_EXTRACT, arm, side, FACES_P, 0.002, -1, light, overlay);
+                    arrow(buffers, poseStack, ARROW_CHANNEL, arm, side, FACES_P, 0.003, channelColor(conduit.channel(side)), light, overlay);
+                    arrow(buffers, poseStack, ARROW_INSERT, arm, side, FACES_Q, 0.002, -1, light, overlay);
+                    arrow(buffers, poseStack, ARROW_CHANNEL, arm, side, FACES_Q, 0.003, channelColor(conduit.outChannel(side)), light, overlay);
+                    continue;
+                }
+                ResourceLocation arrowTexture = mode == SideMode.INSERT ? ARROW_INSERT
+                        : mode == SideMode.EXTRACT ? ARROW_EXTRACT : mode == SideMode.BOTH ? ARROW_BOTH : null;
+                if (arrowTexture == null) {
+                    continue;
+                }
+                arrow(buffers, poseStack, arrowTexture, arm, side, FACES_P | FACES_Q, 0.002, -1, light, overlay);
+                if (item) {
+                    int channel = mode == SideMode.INSERT ? conduit.outChannel(side) : conduit.channel(side);
+                    arrow(buffers, poseStack, ARROW_CHANNEL, arm, side, FACES_P | FACES_Q, 0.003, channelColor(channel), light, overlay);
                 }
             }
         }
+        // extension shapes come in the order of IBundleExtension.shapes(): count them to know each one's index
+        java.util.Map<ResourceLocation, Integer> shapeIndex = new java.util.HashMap<>();
         for (ConduitPart part : bundle.getParts()) {
             if (part.extensionId() == null) {
                 continue;
             }
+            int index = shapeIndex.merge(part.extensionId(), 1, Integer::sum) - 1;
             IBundleExtension extension = bundle.getExtension(part.extensionId());
-            ResourceLocation texture = extension == null ? null : extension.texture();
+            ResourceLocation texture = extension == null ? null : extension.shapeTexture(index);
             if (texture == null) {
                 continue;
             }
@@ -154,7 +201,8 @@ public class ConduitBundleRenderer implements BlockEntityRenderer<ConduitBundleB
      * Draws the arrow texture on the 4 long sides of an arm, just outside it, next to the connector plate.
      * The texture's +u (right) points towards the block: insert = right, extract = left.
      */
-    private static void renderArrow(PoseStack.Pose pose, VertexConsumer c, AABB arm, Direction side, int light, int overlay) {
+    private static void renderArrow(PoseStack.Pose pose, VertexConsumer c, AABB arm, Direction side, int faces,
+                                    double e, int light, int overlay) {
         Direction.Axis axis = side.getAxis();
         boolean positive = side.getAxisDirection() == Direction.AxisDirection.POSITIVE;
         double lo = arm.min(axis);
@@ -169,13 +217,12 @@ public class ConduitBundleRenderer implements BlockEntityRenderer<ConduitBundleB
         double start = positive ? end - length : end + length; // core side of the arrow
         Direction.Axis p = axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;
         Direction.Axis q = axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z;
-        double e = 0.002;
         double pMin = arm.min(p) - e, pMax = arm.max(p) + e, qMin = arm.min(q) - e, qMax = arm.max(q) + e;
         // two faces with p fixed (spanning q), two with q fixed (spanning p)
-        arrowQuad(pose, c, axis, p, q, start, end, pMin, -1, qMin, qMax, true, light, overlay);
-        arrowQuad(pose, c, axis, p, q, start, end, pMax, 1, qMin, qMax, true, light, overlay);
-        arrowQuad(pose, c, axis, p, q, start, end, qMin, -1, pMin, pMax, false, light, overlay);
-        arrowQuad(pose, c, axis, p, q, start, end, qMax, 1, pMin, pMax, false, light, overlay);
+        if ((faces & 1) != 0) arrowQuad(pose, c, axis, p, q, start, end, pMin, -1, qMin, qMax, true, light, overlay);
+        if ((faces & 2) != 0) arrowQuad(pose, c, axis, p, q, start, end, pMax, 1, qMin, qMax, true, light, overlay);
+        if ((faces & 4) != 0) arrowQuad(pose, c, axis, p, q, start, end, qMin, -1, pMin, pMax, false, light, overlay);
+        if ((faces & 8) != 0) arrowQuad(pose, c, axis, p, q, start, end, qMax, 1, pMin, pMax, false, light, overlay);
     }
 
     private static void arrowQuad(PoseStack.Pose pose, VertexConsumer c, Direction.Axis axis, Direction.Axis p,
@@ -225,7 +272,7 @@ public class ConduitBundleRenderer implements BlockEntityRenderer<ConduitBundleB
     private static void vertex(PoseStack.Pose pose, VertexConsumer c, int light, int overlay,
                                float nx, float ny, float nz, float x, float y, float z, float u, float v) {
         c.addVertex(pose, x, y, z)
-                .setColor(255, 255, 255, 255)
+                .setColor((tint >> 16) & 0xFF, (tint >> 8) & 0xFF, tint & 0xFF, 255)
                 .setUv(u, v)
                 .setOverlay(overlay)
                 .setLight(light)

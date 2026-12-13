@@ -47,7 +47,7 @@ import net.neoforged.neoforge.items.IItemHandler;
  * If it faces no inventory, it falls back to the inventories of the bundle's item conduit network (old behaviour,
  * needs a storage conduit on that item network).
  * It owns its own AE2 grid node (REQUIRE_CHANNEL: it uses one channel like a storage bus).
- * Config: empty hand right-click = priority + 1 (sneak: -1), holding an item filter = set/swap the filter.
+ * Config: empty hand right-click = priority screen, holding an item filter = set/swap the filter.
  */
 public final class StorageInterfaceExtension implements IBundleExtension {
     private static final IGridNodeListener<StorageInterfaceExtension> LISTENER = new IGridNodeListener<>() {
@@ -122,6 +122,42 @@ public final class StorageInterfaceExtension implements IBundleExtension {
 
     static void clearLive() {
         LIVE.clear();
+    }
+
+    /** Whether storage buses facing the storage line see this interface's inventory (storage line screen). */
+    private boolean busEnabled = true;
+
+    boolean busEnabled() {
+        return busEnabled;
+    }
+
+    /** One row of the storage line screen. */
+    com.power.powercables.menu.StorageLineMenu.Entry lineEntry() {
+        BlockPos target = host == null ? BlockPos.ZERO : host.getBlockPos().relative(side);
+        ItemStack icon;
+        Component name;
+        if (host != null && host.getLevel() != null && !(host.getLevel().getBlockEntity(target) instanceof ConduitBundleBlockEntity)
+                && !host.getLevel().getBlockState(target).isAir()) {
+            var state = host.getLevel().getBlockState(target);
+            icon = new ItemStack(state.getBlock().asItem());
+            name = state.getBlock().getName();
+        } else {
+            icon = new ItemStack(Ae2Items.STORAGE_CONNECT_INTERFACE.get());
+            name = Component.translatable("gui.powercables.storage_line_network");
+        }
+        StorageInterfaceExtension self = this;
+        return new com.power.powercables.menu.StorageLineMenu.Entry() {
+            @Override public ItemStack icon() { return icon; }
+            @Override public Component name() { return name; }
+            @Override public BlockPos pos() { return target; }
+            @Override public boolean enabled() { return self.busEnabled; }
+            @Override public void toggle() {
+                self.busEnabled = !self.busEnabled;
+                if (self.host != null) {
+                    self.host.setChanged();
+                }
+            }
+        };
     }
 
     Direction side() {
@@ -276,9 +312,19 @@ public final class StorageInterfaceExtension implements IBundleExtension {
             changed();
             player.displayClientMessage(Component.translatable("message.powercables.filter_set"), true);
         } else if (stack.isEmpty()) {
-            priority = Math.max(-99, Math.min(99, priority + (player.isShiftKeyDown() ? -1 : 1)));
-            changed();
-            player.displayClientMessage(Component.translatable("gui.powercables.priority", priority), true);
+            // priority screen
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                BlockPos pos = host.getBlockPos();
+                serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                        (id, inventory, p) -> new com.power.powercables.menu.PriorityMenu(id, pos, () -> priority, value -> {
+                            priority = value;
+                            changed();
+                        }), Ae2Items.STORAGE_CONNECT_INTERFACE.get().getDescription()),
+                        buf -> {
+                            buf.writeBlockPos(pos);
+                            buf.writeVarInt(priority);
+                        });
+            }
         } else {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -324,6 +370,7 @@ public final class StorageInterfaceExtension implements IBundleExtension {
         tag.put("Node", nodeTag);
         tag.putByte("Side", (byte) side.ordinal());
         tag.putInt("Priority", priority);
+        tag.putBoolean("BusOff", !busEnabled);
         tag.put("Filter", filter.saveOptional(registries));
     }
 
@@ -334,6 +381,7 @@ public final class StorageInterfaceExtension implements IBundleExtension {
         }
         side = Direction.values()[Math.max(0, Math.min(5, tag.getByte("Side")))];
         priority = tag.getInt("Priority");
+        busEnabled = !tag.getBoolean("BusOff");
         filter = ItemStack.parseOptional(registries, tag.getCompound("Filter"));
     }
 }

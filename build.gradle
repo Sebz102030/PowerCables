@@ -21,9 +21,15 @@ repositories {
     maven {
         url "https://cursemaven.com"
     }
+    exclusiveContent {
+    forRepository { maven { url = "https://maven.ryanhcode.dev/releases" } }
+    filter { includeGroup("dev.ryanhcode.sable-companion") }}
 }
 
 dependencies {
+    jarJar(implementation("dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:[1.2.0,)")) {
+        version { prefer("1.6.0") }
+    }
     // AE2 is OPTIONAL: compile against it, run it only in the dev environment, never as a hard dependency
     implementation "curse.maven:ae2-223794:9676922"
     localRuntime "curse.maven:ae2-223794:9676922"

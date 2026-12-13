@@ -35,10 +35,15 @@ public final class ItemNetwork extends ConduitNetwork {
         final boolean roundRobin;
         final RedstoneControl control;
         final int rate;
+        final int inChannel;
+        final int outChannel;
         int rr;
 
         Endpoint(BlockPos pos, BlockCapabilityCache<IItemHandler, Direction> cache, ConduitBundleBlockEntity bundle,
-                 ItemStack filter, int priority, boolean roundRobin, RedstoneControl control, int rate) {
+                 ItemStack filter, int priority, boolean roundRobin, RedstoneControl control, int rate,
+                 int inChannel, int outChannel) {
+            this.inChannel = inChannel;
+            this.outChannel = outChannel;
             this.pos = pos;
             this.cache = cache;
             this.bundle = bundle;
@@ -83,7 +88,7 @@ public final class ItemNetwork extends ConduitNetwork {
                 Endpoint endpoint = new Endpoint(neighbour,
                         BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, level, neighbour, dir.getOpposite()),
                         bundle, conduit.filter(dir), conduit.priority(dir), conduit.roundRobin(dir),
-                        conduit.control(dir), conduit.itemRate());
+                        conduit.control(dir), conduit.itemRate(), conduit.channel(dir), conduit.outChannel(dir));
                 everyEndpoint.add(endpoint);
                 if (conduit.mode(dir).canExtract()) {
                     extractors.add(endpoint);
@@ -153,7 +158,8 @@ public final class ItemNetwork extends ConduitNetwork {
             int offset = source.roundRobin ? Math.floorMod(source.rr, size) : 0;
             for (int i = 0; i < size && moved < want; i++) {
                 Endpoint target = group.get((offset + i) % size);
-                if (target.pos.equals(source.pos) || !FilterData.allows(target.filter, template)) {
+                if (target.pos.equals(source.pos) || target.outChannel != source.inChannel
+                        || !FilterData.allows(target.filter, template)) {
                     continue;
                 }
                 IItemHandler to = target.handler();

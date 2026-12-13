@@ -48,5 +48,7 @@ public final class ClientModEvents {
         event.register(ModMenus.FILTER.get(), FilterScreen::new);
         event.register(ModMenus.BANK.get(), BankScreen::new);
         event.register(ModMenus.FLUID_TANK.get(), TankScreen::new);
+        event.register(ModMenus.STORAGE_LINE.get(), StorageLineScreen::new);
+        event.register(ModMenus.PRIORITY.get(), PriorityScreen::new);
     }
 }

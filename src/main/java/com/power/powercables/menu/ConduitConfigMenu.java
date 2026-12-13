@@ -18,6 +18,11 @@ import net.minecraft.world.item.ItemStack;
 
 /** Per-side configuration GUI of one conduit. Buttons are sent with {@link ConduitConfigPayload}. */
 public class ConduitConfigMenu extends AbstractContainerMenu {
+    public static final int SLOT_X = 148;
+    public static final int FILTER_Y = 30;
+    public static final int UPGRADE_Y = 76;
+    public static final int INVENTORY_Y = 128;
+
     private final BlockPos pos;
     private final ConduitKind kind;
     private final Direction side;
@@ -32,7 +37,7 @@ public class ConduitConfigMenu extends AbstractContainerMenu {
         this.bundle = inventory.player.level().getBlockEntity(pos) instanceof ConduitBundleBlockEntity b ? b : null;
 
         Container container = new ConduitConfigContainer(bundle, kind, side);
-        addSlot(new Slot(container, 0, 143, 18) {
+        addSlot(new Slot(container, 0, SLOT_X, FILTER_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.getItem() instanceof FilterItem;
@@ -48,7 +53,7 @@ public class ConduitConfigMenu extends AbstractContainerMenu {
                 return ConduitConfigMenu.this.kind == ConduitKind.ITEM;
             }
         });
-        addSlot(new Slot(container, 1, 143, 42) {
+        addSlot(new Slot(container, 1, SLOT_X, UPGRADE_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(ModItems.SPEED_UPGRADE.get());
@@ -67,11 +72,11 @@ public class ConduitConfigMenu extends AbstractContainerMenu {
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 118 + row * 18));
+                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, INVENTORY_Y + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 8 + col * 18, 176));
+            addSlot(new Slot(inventory, col, 8 + col * 18, INVENTORY_Y + 58));
         }
     }
 
@@ -122,6 +127,6 @@ public class ConduitConfigMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return bundle != null && !bundle.isRemoved() && bundle.getConduit(kind) != null
-                && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+                && com.power.powercables.compat.sable.SableSupport.withinReach(player, pos);
     }
 }

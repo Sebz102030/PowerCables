@@ -71,11 +71,10 @@ public class StorageBankRenderer implements BlockEntityRenderer<StorageBankBlock
             if (io != null) {
                 renderModel(poseStack, buffers, io, light);
             }
-            if (face.getAxis().isHorizontal() && bank.showBar()) {
-                if (below < 0) {
-                    below = countBanks(level, pos, Direction.DOWN);
-                    above = countBanks(level, pos, Direction.UP);
-                }
+            if (face.getAxis().isHorizontal() && bank.showBar(face)) {
+                // only the neighbours that also show the bar on this face join this bar (per block, per side)
+                below = countBanks(level, pos, Direction.DOWN, face);
+                above = countBanks(level, pos, Direction.UP, face);
                 renderBar(poseStack, buffers, below, above, bank.fill(), light);
             }
             poseStack.popPose();
@@ -91,12 +90,12 @@ public class StorageBankRenderer implements BlockEntityRenderer<StorageBankBlock
         };
     }
 
-    private static int countBanks(Level level, BlockPos pos, Direction dir) {
+    private static int countBanks(Level level, BlockPos pos, Direction dir, Direction face) {
         int count = 0;
         BlockPos.MutableBlockPos cursor = pos.mutable();
         while (count < MAX_COLUMN) {
             cursor.move(dir);
-            if (!(level.getBlockState(cursor).getBlock() instanceof StorageBankBlock)) {
+            if (!(level.getBlockEntity(cursor) instanceof StorageBankBlockEntity other) || !other.showBar(face) || other.isInternalFace(face)) {
                 break;
             }
             count++;

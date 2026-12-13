@@ -60,6 +60,9 @@ public final class Ae2Compat {
             // kept only so bundles saved with the old panel still load; the item now places an AE2 P2P part
             BundleExtensions.register(new QuantumTunnelExtension.Factory());
             QuantumConduitTunnelPart.registerLinkProvider();
+            com.power.powercables.storage.ItemEnergy.registerBridge(Ae2ItemEnergy::of);
+            com.power.powercables.conduit.network.ConduitLinks.registerAe2Host(
+                    (level, pos) -> level.getBlockEntity(pos) instanceof appeng.api.parts.IPartHost);
         });
     }
 

@@ -21,7 +21,8 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
  * after 20 ticks without any transfer.
  */
 public final class FluidNetwork extends ConduitNetwork {
-    private record Endpoint(BlockPos pos, BlockCapabilityCache<IFluidHandler, Direction> cache, int rate) {
+    /** both = the side is Extract + Insert: it never sends to another Extract + Insert side (no ping-pong). */
+    private record Endpoint(BlockPos pos, BlockCapabilityCache<IFluidHandler, Direction> cache, int rate, boolean both) {
         @Nullable
         IFluidHandler handler() {
             return cache.getCapability();
@@ -57,7 +58,8 @@ public final class FluidNetwork extends ConduitNetwork {
                 }
                 BlockPos neighbour = bundle.getBlockPos().relative(dir);
                 Endpoint endpoint = new Endpoint(neighbour, BlockCapabilityCache.create(
-                        Capabilities.FluidHandler.BLOCK, level, neighbour, dir.getOpposite()), rate);
+                        Capabilities.FluidHandler.BLOCK, level, neighbour, dir.getOpposite()), rate,
+                        conduit.mode(dir) == SideMode.BOTH);
                 if (conduit.mode(dir).canExtract()) {
                     extractors.add(endpoint);
                 }
@@ -99,7 +101,7 @@ public final class FluidNetwork extends ConduitNetwork {
             for (int i = 0; i < inserters.size() && total < available.getAmount(); i++) {
                 Endpoint target = inserters.get(i);
                 IFluidHandler to = target.handler();
-                if (to == null || target.pos().equals(source.pos())) {
+                if (to == null || target.pos().equals(source.pos()) || (source.both() && target.both())) {
                     continue;
                 }
                 int room = Math.min(target.rate(), available.getAmount() - total);

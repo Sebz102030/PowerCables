@@ -17,22 +17,27 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public record ConduitPart(@Nullable ConduitKind kind, @Nullable Direction side,
                           @Nullable ResourceLocation extensionId, VoxelShape shape, List<AABB> boxes, boolean connector,
-                          boolean drop, double shiftY) {
+                          boolean drop, double shiftY, boolean ae2End) {
 
     public static ConduitPart of(@Nullable ConduitKind kind, @Nullable Direction side,
                                  @Nullable ResourceLocation extensionId, VoxelShape shape) {
-        return new ConduitPart(kind, side, extensionId, shape, shape.toAabbs(), false, false, 0);
+        return new ConduitPart(kind, side, extensionId, shape, shape.toAabbs(), false, false, 0, false);
     }
 
     public static ConduitPart connector(ConduitKind kind, Direction side, VoxelShape shape) {
-        return new ConduitPart(kind, side, null, shape, shape.toAabbs(), true, false, 0);
+        return new ConduitPart(kind, side, null, shape, shape.toAabbs(), true, false, 0, false);
     }
 
     public static ConduitPart connector(ConduitKind kind, Direction side, VoxelShape shape, double shiftY) {
-        return new ConduitPart(kind, side, null, shape, shape.toAabbs(), true, false, shiftY);
+        return new ConduitPart(kind, side, null, shape, shape.toAabbs(), true, false, shiftY, false);
     }
 
     public static ConduitPart drop(ConduitKind kind, Direction side, VoxelShape shape) {
-        return new ConduitPart(kind, side, null, shape, shape.toAabbs(), false, true, 0);
+        return new ConduitPart(kind, side, null, shape, shape.toAabbs(), false, true, 0, false);
+    }
+
+    /** End plate where a conduit meets an AE2 cable bus (own texture / model, set back a little from the face). */
+    public static ConduitPart ae2End(ConduitKind kind, Direction side, VoxelShape shape) {
+        return new ConduitPart(kind, side, null, shape, shape.toAabbs(), true, false, 0, true);
     }
 }

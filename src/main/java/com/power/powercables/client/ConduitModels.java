@@ -23,7 +23,9 @@ public final class ConduitModels {
     public static final String CORE = "core";
     public static final String ARM = "arm";
     public static final String CONNECTOR = "connector";
-    private static final String[] PARTS = {CORE, ARM, CONNECTOR};
+    /** End piece where the conduit meets an AE2 cable bus (built like the connector, for the north side). */
+    public static final String AE2_CONNECTOR = "ae2_connector";
+    private static final String[] PARTS = {CORE, ARM, CONNECTOR, AE2_CONNECTOR};
 
     private static final Set<ResourceLocation> PRESENT = new HashSet<>();
 

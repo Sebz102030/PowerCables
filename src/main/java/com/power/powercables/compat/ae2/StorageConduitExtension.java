@@ -52,6 +52,11 @@ public final class StorageConduitExtension implements IBundleExtension {
     private ConduitBundleBlockEntity host;
     /** Bit per direction: an arm is drawn towards that side. Computed on the server, synced in the bundle data. */
     private int connectionMask;
+    /** Bit per direction: an AE2 Storage Bus faces this side (the arm ends in a "storage bus end" plate). */
+    private int busMask;
+
+    static final ResourceLocation BUS_END_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+            com.power.powercables.PowerCables.MOD_ID, "textures/conduit/storage_bus_end.png");
 
     @Override
     public ResourceLocation id() {
@@ -91,15 +96,22 @@ public final class StorageConduitExtension implements IBundleExtension {
         }
         Level level = host.getLevel();
         int mask = 0;
+        int bus = 0;
         IBundleExtension iface = host.getExtension(Ae2Ids.STORAGE_INTERFACE);
         for (Direction dir : Direction.values()) {
             boolean towardsInterface = iface instanceof StorageInterfaceExtension i && i.side() == dir;
-            if (towardsInterface || hasStorageConduit(level, host.getBlockPos().relative(dir))) {
+            BlockPos next = host.getBlockPos().relative(dir);
+            if (towardsInterface || hasStorageConduit(level, next)) {
                 mask |= 1 << dir.ordinal();
+            } else if (level.isLoaded(next) && level.getBlockEntity(next) instanceof appeng.api.parts.IPartHost partHost
+                    && partHost.getPart(dir.getOpposite()) instanceof appeng.parts.storagebus.StorageBusPart) {
+                mask |= 1 << dir.ordinal();
+                bus |= 1 << dir.ordinal();
             }
         }
-        if (mask != connectionMask) {
+        if (mask != connectionMask || bus != busMask) {
             connectionMask = mask;
+            busMask = bus;
             host.extensionChanged();
         }
     }
@@ -165,7 +177,61 @@ public final class StorageConduitExtension implements IBundleExtension {
                 case EAST -> Block.box(HI_X, LO_Y, LO_Z, 16, HI_Y, HI_Z);
             });
         }
+        // end plates for storage buses (after all arms: see shapeTexture)
+        double g = 1, i = 0.25, d = 2.25;
+        for (Direction dir : Direction.values()) {
+            if ((busMask & (1 << dir.ordinal())) == 0) {
+                continue;
+            }
+            shapes.add(switch (dir) {
+                case DOWN -> Block.box(LO_X - g, i, LO_Z - g, HI_X + g, d, HI_Z + g);
+                case UP -> Block.box(LO_X - g, 16 - d, LO_Z - g, HI_X + g, 16 - i, HI_Z + g);
+                case NORTH -> Block.box(LO_X - g, LO_Y - g, i, HI_X + g, HI_Y + g, d);
+                case SOUTH -> Block.box(LO_X - g, LO_Y - g, 16 - d, HI_X + g, HI_Y + g, 16 - i);
+                case WEST -> Block.box(i, LO_Y - g, LO_Z - g, d, HI_Y + g, HI_Z + g);
+                case EAST -> Block.box(16 - d, LO_Y - g, LO_Z - g, 16 - i, HI_Y + g, HI_Z + g);
+            });
+        }
         return shapes;
+    }
+
+    @Override
+    public ResourceLocation shapeTexture(int index) {
+        int plain = 1 + Integer.bitCount(connectionMask);
+        return index >= plain ? BUS_END_TEXTURE : texture();
+    }
+
+    // ------------------------------------------------------------ line screen
+
+    /** Empty hand on the storage conduit: screen with every inventory of the line (on / off for storage buses). */
+    @Override
+    public net.minecraft.world.ItemInteractionResult use(net.minecraft.world.entity.player.Player player,
+                                                        net.minecraft.world.InteractionHand hand, ItemStack stack,
+                                                        net.minecraft.world.phys.BlockHitResult hit) {
+        if (host == null || !stack.isEmpty() || player.isShiftKeyDown()) {
+            return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        var part = host.findPart(hit);
+        if (part == null || !Ae2Ids.STORAGE_CONDUIT.equals(part.extensionId())) {
+            return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (host.getLevel() == null || host.getLevel().isClientSide) {
+            return net.minecraft.world.ItemInteractionResult.sidedSuccess(true);
+        }
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            List<com.power.powercables.menu.StorageLineMenu.Entry> entries = new ArrayList<>();
+            for (ConduitBundleBlockEntity member : line(host.getLevel(), host.getBlockPos())) {
+                if (member.getExtension(Ae2Ids.STORAGE_INTERFACE) instanceof StorageInterfaceExtension iface) {
+                    entries.add(iface.lineEntry());
+                }
+            }
+            BlockPos origin = host.getBlockPos();
+            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                    (id, inventory, p) -> new com.power.powercables.menu.StorageLineMenu(id, origin, entries),
+                    net.minecraft.network.chat.Component.translatable("gui.powercables.storage_line")),
+                    buf -> com.power.powercables.menu.StorageLineMenu.write(buf, origin, entries));
+        }
+        return net.minecraft.world.ItemInteractionResult.sidedSuccess(false);
     }
 
     @Override
@@ -176,10 +242,12 @@ public final class StorageConduitExtension implements IBundleExtension {
     @Override
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putByte("Mask", (byte) connectionMask);
+        tag.putByte("Bus", (byte) busMask);
     }
 
     @Override
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         connectionMask = tag.getByte("Mask") & 0x3F;
+        busMask = tag.getByte("Bus") & 0x3F;
     }
 }

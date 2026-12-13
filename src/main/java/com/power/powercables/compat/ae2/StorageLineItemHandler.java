@@ -36,7 +36,8 @@ final class StorageLineItemHandler implements IItemHandler {
             try {
                 List<IItemHandler> list = new ArrayList<>();
                 for (ConduitBundleBlockEntity member : StorageConduitExtension.line(level, bundle.getBlockPos())) {
-                    if (member.getExtension(Ae2Ids.STORAGE_INTERFACE) instanceof StorageInterfaceExtension iface) {
+                    if (member.getExtension(Ae2Ids.STORAGE_INTERFACE) instanceof StorageInterfaceExtension iface
+                            && iface.busEnabled()) {
                         for (IItemHandler handler : iface.inventories()) {
                             if (!list.contains(handler)) {
                                 list.add(handler);

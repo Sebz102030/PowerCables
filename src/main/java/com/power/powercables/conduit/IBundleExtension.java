@@ -30,6 +30,12 @@ public interface IBundleExtension {
         return null;
     }
 
+    /** Texture of the shape with this index in {@link #shapes()} (lets one extension use several textures). */
+    @Nullable
+    default ResourceLocation shapeTexture(int index) {
+        return texture();
+    }
+
     /** A bundle this extension tunnels the given conduit kind to (e.g. a quantum tunnel partner), or null. */
     @Nullable
     default ConduitBundleBlockEntity linkedBundle(ConduitKind kind) {

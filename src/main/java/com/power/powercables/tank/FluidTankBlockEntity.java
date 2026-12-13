@@ -252,12 +252,19 @@ public class FluidTankBlockEntity extends BlockEntity {
 
     private RedstoneControl inputControl = RedstoneControl.IGNORED;
     private RedstoneControl outputControl = RedstoneControl.IGNORED;
-    private boolean showBar = true;
+    /** Faces (bit = Direction ordinal) that show the level bar. Default: the 4 horizontal faces. */
+    private int barFaces = DEFAULT_BAR_FACES;
+    private static final int DEFAULT_BAR_FACES = 0b111100;
+    /** Max input / output per tick set in the GUI (applies to the whole multiblock), Long.MAX_VALUE = tier max. */
+    private long inputLimit = Long.MAX_VALUE;
+    private long outputLimit = Long.MAX_VALUE;
     private Boolean powered;
 
     public RedstoneControl inputControl() { return inputControl; }
     public RedstoneControl outputControl() { return outputControl; }
-    public boolean showBar() { return showBar; }
+    public boolean showBar(Direction face) { return (barFaces & (1 << face.ordinal())) != 0; }
+    public long inputLimit() { return inputLimit; }
+    public long outputLimit() { return outputLimit; }
 
     private boolean isPowered() {
         if (powered == null) {
@@ -288,19 +295,41 @@ public class FluidTankBlockEntity extends BlockEntity {
         syncSettings();
     }
 
-    public void toggleBar() {
-        boolean value = !showBar;
-        if (network != null) {
-            network.forEachMember(be -> be.setShowBar(value));
-        } else {
-            setShowBar(value);
+    /**
+     * Wrench on the bar strip: shows / hides the bar on this face of THIS block only. Neighbours above / below that
+     * also show it on the same face join into one taller bar. @return the new state
+     */
+    public boolean toggleBar(Direction face) {
+        boolean value = !showBar(face);
+        setBarFace(face, value);
+        return value;
+    }
+
+    void setBarFace(Direction face, boolean value) {
+        int mask = value ? barFaces | (1 << face.ordinal()) : barFaces & ~(1 << face.ordinal());
+        if (mask != barFaces) {
+            barFaces = mask;
+            syncSettings();
         }
     }
 
-    void setShowBar(boolean value) {
-        if (showBar != value) {
-            showBar = value;
-            syncSettings();
+    /** GUI fields: sets the max input / output on every block of this multiblock (value is clamped to >= 0). */
+    public void setLimits(long in, long out) {
+        long inValue = Math.max(0, in);
+        long outValue = Math.max(0, out);
+        if (network != null) {
+            network.forEachMember(be -> be.applyLimits(inValue, outValue));
+            network.refreshLimits();
+        } else {
+            applyLimits(inValue, outValue);
+        }
+    }
+
+    void applyLimits(long in, long out) {
+        if (inputLimit != in || outputLimit != out) {
+            inputLimit = in;
+            outputLimit = out;
+            setChanged();
         }
     }
 
@@ -359,7 +388,9 @@ public class FluidTankBlockEntity extends BlockEntity {
         tag.putByteArray("Modes", modeBytes());
         tag.putByte("InControl", (byte) inputControl.ordinal());
         tag.putByte("OutControl", (byte) outputControl.ordinal());
-        tag.putBoolean("ShowBar", showBar);
+        tag.putByte("BarFaces", (byte) barFaces);
+        tag.putLong("InLimit", inputLimit);
+        tag.putLong("OutLimit", outputLimit);
     }
 
     private void readSettings(CompoundTag tag) {
@@ -369,7 +400,15 @@ public class FluidTankBlockEntity extends BlockEntity {
         if (tag.contains("InControl")) {
             inputControl = RedstoneControl.byOrdinal(tag.getByte("InControl"));
             outputControl = RedstoneControl.byOrdinal(tag.getByte("OutControl"));
-            showBar = tag.getBoolean("ShowBar");
+            if (tag.contains("BarFaces")) {
+                barFaces = tag.getByte("BarFaces") & 0x3F;
+            } else if (tag.contains("ShowBar")) {
+                barFaces = tag.getBoolean("ShowBar") ? DEFAULT_BAR_FACES : 0;
+            }
+            if (tag.contains("InLimit")) {
+                inputLimit = tag.getLong("InLimit");
+                outputLimit = tag.getLong("OutLimit");
+            }
         }
     }
 

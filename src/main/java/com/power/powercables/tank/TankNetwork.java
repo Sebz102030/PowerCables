@@ -29,6 +29,9 @@ public final class TankNetwork {
     private long amount;
     private long capacity;
     private long maxIo;
+    /** Lowest max input / output set on the members (GUI fields), Long.MAX_VALUE = no limit. */
+    private long inLimit = Long.MAX_VALUE;
+    private long outLimit = Long.MAX_VALUE;
 
     private long budgetTick = Long.MIN_VALUE;
     private long inLeft;
@@ -46,6 +49,24 @@ public final class TankNetwork {
     public long amount() { return amount; }
     public long capacity() { return capacity; }
     public long maxIo() { return maxIo; }
+    /** Max input per tick after the GUI limit. */
+    public long inBudget() { return Math.min(maxIo, inLimit); }
+    /** Max output per tick after the GUI limit. */
+    public long outBudget() { return Math.min(maxIo, outLimit); }
+
+    /** Re-reads the input / output limits of the members (after a GUI change). */
+    void refreshLimits() {
+        long in = Long.MAX_VALUE;
+        long out = Long.MAX_VALUE;
+        for (FluidTankBlockEntity be : members.values()) {
+            in = Math.min(in, be.inputLimit());
+            out = Math.min(out, be.outputLimit());
+        }
+        inLimit = in;
+        outLimit = out;
+        inLeft = Math.min(inLeft, inBudget());
+        outLeft = Math.min(outLeft, outBudget());
+    }
     public int size() { return members.size(); }
 
     long shareOf(FluidTankBlockEntity be) {
@@ -78,14 +99,14 @@ public final class TankNetwork {
 
     public long lastInput(long gameTime) {
         if (budgetTick == gameTime - 1) {
-            return Math.max(0, maxIo - inLeft);
+            return Math.max(0, inBudget() - inLeft);
         }
         return budgetTick == gameTime ? lastIn : 0;
     }
 
     public long lastOutput(long gameTime) {
         if (budgetTick == gameTime - 1) {
-            return Math.max(0, maxIo - outLeft);
+            return Math.max(0, outBudget() - outLeft);
         }
         return budgetTick == gameTime ? lastOut : 0;
     }
@@ -93,11 +114,11 @@ public final class TankNetwork {
     private void refresh(long gameTime) {
         if (gameTime != budgetTick) {
             boolean previousTick = budgetTick == gameTime - 1;
-            lastIn = previousTick ? Math.max(0, maxIo - inLeft) : 0;
-            lastOut = previousTick ? Math.max(0, maxIo - outLeft) : 0;
+            lastIn = previousTick ? Math.max(0, inBudget() - inLeft) : 0;
+            lastOut = previousTick ? Math.max(0, outBudget() - outLeft) : 0;
             budgetTick = gameTime;
-            inLeft = maxIo;
-            outLeft = maxIo;
+            inLeft = inBudget();
+            outLeft = outBudget();
         }
     }
 
@@ -248,6 +269,7 @@ public final class TankNetwork {
         }
         capacity = cap;
         maxIo = io;
+        refreshLimits();
         amount = Math.max(0, Math.min(amount, capacity));
         if (amount == 0) {
             fluid = FluidStack.EMPTY;

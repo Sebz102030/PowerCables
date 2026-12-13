@@ -32,5 +32,8 @@ public class ModItemTags extends ItemTagsProvider {
                 .addOptional(ResourceLocation.fromNamespaceAndPath("ae2", "certus_quartz_wrench"))
                 .addOptional(ResourceLocation.fromNamespaceAndPath("ae2", "nether_quartz_wrench"))
                 .addOptional(ResourceLocation.fromNamespaceAndPath("create", "wrench"));
+        // our wrench counts as a wrench for AE2 (and every other mod that uses the common tag)
+        tag(net.minecraft.tags.ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", "tools/wrench")))
+                .add(ModItems.WRENCH.get());
     }
 }

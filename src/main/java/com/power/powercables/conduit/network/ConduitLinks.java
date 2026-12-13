@@ -28,6 +28,24 @@ public final class ConduitLinks {
     private static final List<Provider> PROVIDERS = new CopyOnWriteArrayList<>();
     private static final List<FaceProvider> FACES = new CopyOnWriteArrayList<>();
 
+    private static final List<java.util.function.BiPredicate<net.minecraft.world.level.BlockGetter, BlockPos>> AE2_HOSTS =
+            new CopyOnWriteArrayList<>();
+
+    /** Registered by the AE2 module: true for an AE2 cable bus (fluix cable with parts). */
+    public static void registerAe2Host(java.util.function.BiPredicate<net.minecraft.world.level.BlockGetter, BlockPos> test) {
+        AE2_HOSTS.add(test);
+    }
+
+    /** Conduits that touch such a block end with the "ae2_connector" piece instead of the normal connector. */
+    public static boolean isAe2Host(net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        for (var test : AE2_HOSTS) {
+            if (test.test(level, pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void registerFace(FaceProvider provider) {
         FACES.add(provider);
     }

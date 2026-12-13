@@ -18,7 +18,10 @@ import net.minecraft.world.item.ItemStack;
 public final class ConduitInstance {
     private final ConduitType type;
     private final SideMode[] modes = new SideMode[6];
+    /** Colour channel: redstone = the side's channel; item = channel of items EXTRACTED on this side. */
     private final int[] channels = new int[6];
+    /** Item conduits: channel of items INSERTED on this side (only items extracted on the same channel). */
+    private final int[] outChannels = new int[6];
     private final int[] priorities = new int[6];
     private final boolean[] roundRobin = new boolean[6];
     private final RedstoneControl[] control = new RedstoneControl[6];
@@ -47,6 +50,9 @@ public final class ConduitInstance {
 
     public int channel(Direction side) { return channels[side.ordinal()]; }
     public void setChannel(Direction side, int channel) { channels[side.ordinal()] = Math.max(0, Math.min(14, channel)); }
+
+    public int outChannel(Direction side) { return outChannels[side.ordinal()]; }
+    public void setOutChannel(Direction side, int channel) { outChannels[side.ordinal()] = Math.max(0, Math.min(14, channel)); }
 
     public int priority(Direction side) { return priorities[side.ordinal()]; }
     public void setPriority(Direction side, int priority) { priorities[side.ordinal()] = Math.max(-99, Math.min(99, priority)); }
@@ -141,6 +147,11 @@ public final class ConduitInstance {
         }
         tag.putByteArray("Modes", modeBytes);
         tag.putByteArray("Channels", channelBytes);
+        byte[] outBytes = new byte[6];
+        for (int i = 0; i < 6; i++) {
+            outBytes[i] = (byte) outChannels[i];
+        }
+        tag.putByteArray("OutChannels", outBytes);
         tag.putByteArray("Control", controlBytes);
         tag.putIntArray("Priorities", priorities);
         tag.putByte("RoundRobin", (byte) roundRobinMask);
@@ -168,6 +179,7 @@ public final class ConduitInstance {
         byte[] controlBytes = tag.getByteArray("Control");
         int[] priorityValues = tag.getIntArray("Priorities");
         int roundRobinMask = tag.getByte("RoundRobin");
+        byte[] outBytes = tag.getByteArray("OutChannels");
         for (int i = 0; i < 6; i++) {
             if (i < modeBytes.length) {
                 instance.modes[i] = SideMode.byOrdinal(modeBytes[i]);
@@ -182,6 +194,9 @@ public final class ConduitInstance {
                 instance.priorities[i] = priorityValues[i];
             }
             instance.roundRobin[i] = (roundRobinMask & (1 << i)) != 0;
+            if (i < outBytes.length) {
+                instance.outChannels[i] = Math.max(0, Math.min(14, outBytes[i]));
+            }
         }
         ListTag filterList = tag.getList("Filters", Tag.TAG_COMPOUND);
         for (int i = 0; i < 6 && i < filterList.size(); i++) {

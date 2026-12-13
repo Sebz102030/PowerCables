@@ -35,5 +35,11 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<TankMenu>> FLUID_TANK = MENUS.register("fluid_tank",
             () -> IMenuTypeExtension.create((id, inventory, buf) -> new TankMenu(id, inventory, buf.readBlockPos())));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<com.power.powercables.menu.StorageLineMenu>> STORAGE_LINE =
+            MENUS.register("storage_line", () -> IMenuTypeExtension.create(com.power.powercables.menu.StorageLineMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.power.powercables.menu.PriorityMenu>> PRIORITY =
+            MENUS.register("priority", () -> IMenuTypeExtension.create(com.power.powercables.menu.PriorityMenu::new));
+
     private ModMenus() {}
 }

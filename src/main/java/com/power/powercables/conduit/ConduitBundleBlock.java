@@ -1,5 +1,7 @@
 package com.power.powercables.conduit;
 
+import com.power.powercables.compat.sable.SableSupport;
+
 import com.mojang.serialization.MapCodec;
 import com.power.powercables.ModTags;
 import com.power.powercables.registry.ModItems;
@@ -163,6 +165,26 @@ public class ConduitBundleBlock extends BaseEntityBlock {
         return true;
     }
 
+    /**
+     * Redstone dust / repeaters only connect to a bundle side that has an enabled redstone conduit
+     * (isSignalSource alone would make dust connect to every conduit bundle).
+     */
+    @Override
+    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
+        if (!(level.getBlockEntity(pos) instanceof ConduitBundleBlockEntity bundle)) {
+            return false;
+        }
+        var redstone = bundle.getConduit(com.power.powercables.conduit.ConduitKind.REDSTONE);
+        if (redstone == null) {
+            return false;
+        }
+        if (direction == null) {
+            return true;
+        }
+        // 'direction' points from the wire towards this block
+        return redstone.mode(direction.getOpposite()) != SideMode.DISCONNECTED;
+    }
+
     @Override
     protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         // 'direction' points from the asking block towards this block
@@ -216,10 +238,12 @@ public class ConduitBundleBlock extends BaseEntityBlock {
             local = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
         } else {
             // fallback: the point of the look ray closest to the block centre
-            Vec3 eye = player.getEyePosition();
+            // (eye and look turned into the block's space, so this also works on a Sable physics object)
+            Vec3 eye = SableSupport.toBlockSpace(player.level(), pos, player.getEyePosition());
+            Vec3 look = SableSupport.toBlockSpaceDirection(player.level(), pos, player.getLookAngle());
             Vec3 center = Vec3.atCenterOf(pos);
             double distance = eye.distanceTo(center);
-            local = eye.add(player.getLookAngle().scale(distance)).subtract(pos.getX(), pos.getY(), pos.getZ());
+            local = eye.add(look.scale(distance)).subtract(pos.getX(), pos.getY(), pos.getZ());
         }
         return bundle.findPart(local);
     }

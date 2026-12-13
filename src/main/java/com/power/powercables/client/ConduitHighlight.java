@@ -33,6 +33,9 @@ public final class ConduitHighlight {
         if (!(level.getBlockEntity(pos) instanceof ConduitBundleBlockEntity bundle)) {
             return;
         }
+        if (com.power.powercables.compat.sable.SableSupport.onSubLevel(level, pos)) {
+            return; // on a Sable physics object: keep the normal outline (Sable moves it with the object)
+        }
         Vec3 local = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
         ConduitPart part = bundle.findPart(local);
         if (part == null) {

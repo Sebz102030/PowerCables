@@ -100,7 +100,7 @@ final class ConduitConfigContainer implements Container {
 
     @Override
     public boolean stillValid(Player player) {
-        return bundle != null && !bundle.isRemoved() && Container.stillValidBlockEntity(bundle, player);
+        return bundle != null && !bundle.isRemoved() && com.power.powercables.compat.sable.SableSupport.withinReach(player, bundle.getBlockPos());
     }
 
     @Override

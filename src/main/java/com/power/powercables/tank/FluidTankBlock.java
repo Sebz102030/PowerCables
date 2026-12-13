@@ -167,7 +167,13 @@ public class FluidTankBlock extends BaseEntityBlock {
                 if (be.isInternalFace(face)) {
                     return ItemInteractionResult.sidedSuccess(false);
                 }
-                IoMode mode = be.cycleMode(face, false);
+                if (face.getAxis().isHorizontal() && onBar(hit, pos, face)) {
+                boolean shown = be.toggleBar(face);
+                player.displayClientMessage(Component.translatable(shown ? "message.powercables.bar_shown"
+                        : "message.powercables.bar_hidden"), true);
+                return ItemInteractionResult.sidedSuccess(false);
+            }
+            IoMode mode = be.cycleMode(face, false);
                 player.displayClientMessage(Component.translatable("message.powercables.side_mode",
                         Component.translatable("direction.powercables." + face.getSerializedName()),
                         Component.translatable(mode.translationKey())), true);
@@ -237,5 +243,11 @@ public class FluidTankBlock extends BaseEntityBlock {
         }
         String text = String.format(Locale.ROOT, "%,.3f", mb / 1000.0);
         return text.replaceAll("0+$", "");
+    }
+
+    /** Whether the wrench hit the middle strip of a horizontal face, where the level bar is drawn. */
+    static boolean onBar(BlockHitResult hit, BlockPos pos, Direction face) {
+        double u = face.getAxis() == Direction.Axis.Z ? hit.getLocation().x - pos.getX() : hit.getLocation().z - pos.getZ();
+        return Math.abs(u - 0.5) <= 5 / 16.0;
     }
 }

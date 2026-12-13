@@ -242,6 +242,7 @@ public class ConduitBundleBlockEntity extends BlockEntity {
     public static final int ACTION_SET_PRIORITY = 2;
     public static final int ACTION_TOGGLE_ROUND_ROBIN = 3;
     public static final int ACTION_CYCLE_REDSTONE_CONTROL = 4;
+    public static final int ACTION_SET_OUT_CHANNEL = 5;
 
     /** Server side: applies one change coming from the config GUI. */
     public void applyConfig(ConduitKind kind, Direction side, int action, int value) {
@@ -255,6 +256,7 @@ public class ConduitBundleBlockEntity extends BlockEntity {
                 return;
             }
             case ACTION_SET_CHANNEL -> c.setChannel(side, value);
+            case ACTION_SET_OUT_CHANNEL -> c.setOutChannel(side, value);
             case ACTION_SET_PRIORITY -> c.setPriority(side, value);
             case ACTION_TOGGLE_ROUND_ROBIN -> c.setRoundRobin(side, !c.roundRobin(side));
             case ACTION_CYCLE_REDSTONE_CONTROL -> c.setControl(side, c.control(side).next());
@@ -468,6 +470,18 @@ public class ConduitBundleBlockEntity extends BlockEntity {
         shape = null;
     }
 
+    private static VoxelShape arm(Direction dir, double s, double e, double inset) {
+        double i = inset;
+        return switch (dir) {
+            case DOWN -> Block.box(s, i, s, e, s, e);
+            case UP -> Block.box(s, e, s, e, 16 - i, e);
+            case NORTH -> Block.box(s, s, i, e, e, s);
+            case SOUTH -> Block.box(s, s, e, e, e, 16 - i);
+            case WEST -> Block.box(i, s, s, s, e, e);
+            case EAST -> Block.box(e, s, s, 16 - i, e, e);
+        };
+    }
+
     private static VoxelShape arm(Direction dir, double s, double e) {
         return switch (dir) {
             case DOWN -> Block.box(s, 0, s, e, s, e);
@@ -537,6 +551,24 @@ public class ConduitBundleBlockEntity extends BlockEntity {
         return s - target < 1.0 ? -1 : Math.min(target, 16.0 - plate);
     }
 
+    /** How far (1/16 block) the AE2 end piece stays away from the face. */
+    public static final double AE2_INSET = 0.25;
+
+    private static VoxelShape ae2Connector(Direction dir, double s, double e) {
+        double a = Math.max(0, s - CONNECTOR_GROW);
+        double b = Math.min(16, e + CONNECTOR_GROW);
+        double i = AE2_INSET;
+        double d = CONNECTOR_DEPTH + AE2_INSET;
+        return switch (dir) {
+            case DOWN -> Block.box(a, i, a, b, d, b);
+            case UP -> Block.box(a, 16 - d, a, b, 16 - i, b);
+            case NORTH -> Block.box(a, a, i, b, b, d);
+            case SOUTH -> Block.box(a, a, 16 - d, b, b, 16 - i);
+            case WEST -> Block.box(i, a, a, d, b, b);
+            case EAST -> Block.box(16 - d, a, a, 16 - i, b, b);
+        };
+    }
+
     /** Vertical piece at the face, from the arm down to the target height. */
     private static VoxelShape dropColumn(Direction dir, double s, double e, double target) {
         double w = e - s;
@@ -567,6 +599,13 @@ public class ConduitBundleBlockEntity extends BlockEntity {
     /** Changes whenever a low neighbour shape changes (so the server re-sends the bundle). */
     private long dropSignature() {
         long sig = 0;
+        if (level != null) {
+            for (Direction dir : Direction.values()) {
+                if (com.power.powercables.conduit.network.ConduitLinks.isAe2Host(level, worldPosition.relative(dir))) {
+                    sig += 1L << (40 + dir.ordinal());
+                }
+            }
+        }
         for (ConduitInstance c : conduits.values()) {
             double s = SLOT_START[Math.min(c.kind().slot(), SLOT_START.length - 1)];
             for (Direction dir : Direction.Plane.HORIZONTAL) {
@@ -597,8 +636,18 @@ public class ConduitBundleBlockEntity extends BlockEntity {
             double e = s + CORE;
             list.add(ConduitPart.of(c.kind(), null, null, Block.box(s, s, s, e, e, e)));
             for (Direction dir : Direction.values()) {
+                boolean ae2Side = c.isConnected(dir) && level != null
+                        && !(level.getBlockEntity(worldPosition.relative(dir)) instanceof ConduitBundleBlockEntity)
+                        && com.power.powercables.conduit.network.ConduitLinks.isAe2Host(level, worldPosition.relative(dir));
                 if (c.isConnected(dir)) {
-                    list.add(ConduitPart.of(c.kind(), dir, null, arm(dir, s, e)));
+                    // next to an AE2 cable bus the arm stops AE2_INSET short of the face (the AE2 part sits right behind it)
+                    VoxelShape armShape = ae2Side ? arm(dir, s, e, AE2_INSET) : arm(dir, s, e);
+                    list.add(ConduitPart.of(c.kind(), dir, null, armShape));
+                }
+                if (ae2Side) {
+                    // AE2 cable bus: own end piece, set back AE2_INSET from the face so it never flickers with AE2 parts
+                    list.add(ConduitPart.ae2End(c.kind(), dir, ae2Connector(dir, s, e)));
+                    continue;
                 }
                 if (c.hasEndpoint(dir)) {
                     double target = dropTarget(dir, s, e);

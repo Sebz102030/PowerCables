@@ -112,7 +112,8 @@ public class StorageBankBlock extends BaseEntityBlock {
     }
 
     /**
-     * Wrench: click a face = cycle its mode (In/Out > In > Out > Off).
+     * Wrench: click a face = cycle its mode (In/Out > In > Out > Off); click the middle strip of a side face =
+     * show / hide the charge bar there (this block only).
      * Sneak + wrench = dismantle the block in one click (the item keeps its energy; nothing drops in creative).
      */
     @Override
@@ -129,6 +130,12 @@ public class StorageBankBlock extends BaseEntityBlock {
             }
             Direction face = hit.getDirection();
             if (be.isInternalFace(face)) {
+                return ItemInteractionResult.sidedSuccess(false);
+            }
+            if (face.getAxis().isHorizontal() && onBar(hit, pos, face)) {
+                boolean shown = be.toggleBar(face);
+                player.displayClientMessage(Component.translatable(shown ? "message.powercables.bar_shown"
+                        : "message.powercables.bar_hidden"), true);
                 return ItemInteractionResult.sidedSuccess(false);
             }
             IoMode mode = be.cycleMode(face, false);
@@ -181,5 +188,11 @@ public class StorageBankBlock extends BaseEntityBlock {
 
     private static String fmt(long value) {
         return String.format(Locale.ROOT, "%,d", value);
+    }
+
+    /** Whether the wrench hit the middle strip of a horizontal face, where the level bar is drawn. */
+    static boolean onBar(BlockHitResult hit, BlockPos pos, Direction face) {
+        double u = face.getAxis() == Direction.Axis.Z ? hit.getLocation().x - pos.getX() : hit.getLocation().z - pos.getZ();
+        return Math.abs(u - 0.5) <= 3 / 16.0;
     }
 }

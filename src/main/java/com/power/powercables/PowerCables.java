@@ -39,6 +39,7 @@ public class PowerCables {
         }
         modBus.addListener(this::registerCapabilities);
         modBus.addListener(ConduitConfigPayload::register);
+        modBus.addListener(com.power.powercables.menu.MachineLimitPayload::register);
     }
 
     private void registerCapabilities(RegisterCapabilitiesEvent event) {

@@ -29,13 +29,14 @@ public class BankMenu extends AbstractContainerMenu {
     public static final int VALUE_LAST_IN = 3;
     public static final int VALUE_LAST_OUT = 4;
     public static final int VALUE_BLOCKS = 5;
-    private static final int VALUES = 6;
+    /** Max input / output per tick after the GUI limit. */
+    public static final int VALUE_IN_LIMIT = 6;
+    public static final int VALUE_OUT_LIMIT = 7;
+    private static final int VALUES = 8;
 
-    /** Button ids 0..5 = cycle the mode of that face (Direction ordinal). */
-    public static final int BUTTON_CYCLE_FACE = 0;
+    /** Side modes and the bar are set with the wrench on the block; the GUI only has the redstone controls. */
     public static final int BUTTON_INPUT_CONTROL = 6;
     public static final int BUTTON_OUTPUT_CONTROL = 7;
-    public static final int BUTTON_TOGGLE_BAR = 8;
 
     private final BlockPos pos;
     @Nullable
@@ -58,15 +59,15 @@ public class BankMenu extends AbstractContainerMenu {
         this.bank = inventory.player.level().getBlockEntity(pos) instanceof StorageBankBlockEntity be ? be : null;
         this.data = data;
 
-        addSlot(new EnergySlot(items, StorageBankBlockEntity.SLOT_DISCHARGE, 32, 20));
-        addSlot(new EnergySlot(items, StorageBankBlockEntity.SLOT_CHARGE, 32, 56));
+        addSlot(new EnergySlot(items, StorageBankBlockEntity.SLOT_DISCHARGE, 51, 72));
+        addSlot(new EnergySlot(items, StorageBankBlockEntity.SLOT_CHARGE, 51, 41));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 137 + row * 18));
+                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 104 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 8 + col * 18, 195));
+            addSlot(new Slot(inventory, col, 8 + col * 18, 162));
         }
         addDataSlots(data);
     }
@@ -98,7 +99,14 @@ public class BankMenu extends AbstractContainerMenu {
         private long value(int which) {
             BankNetwork net = bank.getNetwork();
             if (net == null || bank.getLevel() == null) {
-                return which == VALUE_CAPACITY ? bank.tier().capacity() : which == VALUE_MAX_IO ? bank.tier().maxIo() : 0;
+                long tierIo = bank.tier().maxIo();
+                return switch (which) {
+                    case VALUE_CAPACITY -> bank.tier().capacity();
+                    case VALUE_MAX_IO -> tierIo;
+                    case VALUE_IN_LIMIT -> Math.min(tierIo, bank.inputLimit());
+                    case VALUE_OUT_LIMIT -> Math.min(tierIo, bank.outputLimit());
+                    default -> 0;
+                };
             }
             long time = bank.getLevel().getGameTime();
             return switch (which) {
@@ -108,6 +116,8 @@ public class BankMenu extends AbstractContainerMenu {
                 case VALUE_LAST_IN -> net.lastInput(time);
                 case VALUE_LAST_OUT -> net.lastOutput(time);
                 case VALUE_BLOCKS -> net.size();
+                case VALUE_IN_LIMIT -> net.inBudget();
+                case VALUE_OUT_LIMIT -> net.outBudget();
                 default -> 0;
             };
         }
@@ -154,13 +164,6 @@ public class BankMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (bank != null && id >= BUTTON_CYCLE_FACE && id < BUTTON_CYCLE_FACE + 6) {
-            Direction face = Direction.values()[id - BUTTON_CYCLE_FACE];
-            if (!bank.isInternalFace(face)) {
-                bank.cycleMode(face, false);
-            }
-            return true;
-        }
         if (bank != null && id == BUTTON_INPUT_CONTROL) {
             bank.cycleInputControl();
             return true;
@@ -169,11 +172,14 @@ public class BankMenu extends AbstractContainerMenu {
             bank.cycleOutputControl();
             return true;
         }
-        if (bank != null && id == BUTTON_TOGGLE_BAR) {
-            bank.toggleBar();
-            return true;
-        }
         return false;
+    }
+
+    /** Server: max input / output typed into the GUI fields (see MachineLimitPayload). */
+    public void applyLimits(long in, long out) {
+        if (bank != null) {
+            bank.setLimits(in, out);
+        }
     }
 
     @Override
@@ -193,7 +199,7 @@ public class BankMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             // full items go to the drain slot first, empty ones to the charge slot first
-            var energy = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
+            var energy = com.power.powercables.storage.ItemEnergy.get(stack);
             boolean full = energy != null && energy.getEnergyStored() >= energy.getMaxEnergyStored();
             boolean moved = full ? moveItemStackTo(stack, 0, 1, false) || moveItemStackTo(stack, 1, 2, false)
                     : moveItemStackTo(stack, 1, 2, false) || moveItemStackTo(stack, 0, 1, false);
@@ -212,6 +218,6 @@ public class BankMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return bank != null && !bank.isRemoved()
-                && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+                && com.power.powercables.compat.sable.SableSupport.withinReach(player, pos);
     }
 }

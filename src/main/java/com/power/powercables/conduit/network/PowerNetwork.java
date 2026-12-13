@@ -21,7 +21,8 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
  * highest tier in the network.
  */
 public final class PowerNetwork extends ConduitNetwork {
-    private record Endpoint(BlockPos pos, BlockCapabilityCache<IEnergyStorage, Direction> cache, int rate) {
+    /** both = the side is Extract + Insert: it never sends to another Extract + Insert side (no ping-pong). */
+    private record Endpoint(BlockPos pos, BlockCapabilityCache<IEnergyStorage, Direction> cache, int rate, boolean both) {
         @Nullable
         IEnergyStorage handler() {
             return cache.getCapability();
@@ -60,7 +61,7 @@ public final class PowerNetwork extends ConduitNetwork {
                 BlockPos neighbour = bundle.getBlockPos().relative(dir);
                 BlockCapabilityCache<IEnergyStorage, Direction> cache = BlockCapabilityCache.create(
                         Capabilities.EnergyStorage.BLOCK, level, neighbour, dir.getOpposite());
-                Endpoint endpoint = new Endpoint(neighbour, cache, rate);
+                Endpoint endpoint = new Endpoint(neighbour, cache, rate, mode == SideMode.BOTH);
                 if (mode.canExtract()) {
                     extractors.add(endpoint);
                 }
@@ -122,7 +123,7 @@ public final class PowerNetwork extends ConduitNetwork {
         for (int n = 0; n < insertCount && left > 0; n++) {
             int index = (start + n) % insertCount;
             Endpoint target = inserters.get(index);
-            if (demand[index] <= 0 || target.pos().equals(source.pos())) {
+            if (demand[index] <= 0 || target.pos().equals(source.pos()) || (source.both() && target.both())) {
                 continue;
             }
             IEnergyStorage to = target.handler();

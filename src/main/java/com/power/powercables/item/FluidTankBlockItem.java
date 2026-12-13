@@ -21,6 +21,28 @@ public class FluidTankBlockItem extends BlockItem {
         super(block, properties);
     }
 
+    /** Item bar (like durability): fluid stored compared to the tier capacity. Shown always, also when empty. */
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return getBlock() instanceof FluidTankBlock;
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        if (!(getBlock() instanceof FluidTankBlock tank)) {
+            return 0;
+        }
+        long stored = stack.getOrDefault(ModDataComponents.STORED_FLUID.get(), SimpleFluidContent.EMPTY).getAmount();
+        long capacity = Math.max(1L, tank.tier().capacity());
+        int width = (int) Math.min(13L, stored * 13L / capacity);
+        return stored > 0 && width == 0 ? 1 : width;
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return 0x3F76E4; // water blue
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         if (!(getBlock() instanceof FluidTankBlock tank)) {

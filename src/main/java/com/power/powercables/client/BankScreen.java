@@ -1,61 +1,86 @@
 package com.power.powercables.client;
 
+import com.power.powercables.PowerCables;
 import com.power.powercables.conduit.RedstoneControl;
 import com.power.powercables.menu.BankMenu;
-import com.power.powercables.storage.IoMode;
 import com.power.powercables.storage.StorageBankBlockEntity;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
-/** Storage bank GUI. Drawn with plain rectangles like the other Power Cables screens (no texture needed). */
+/**
+ * Power bank GUI (Artur's layout, 176 x 186).
+ * Background: textures/gui/power_bank.png (256x256 sheet, GUI in the top left 176x186) if the file exists,
+ * otherwise plain rectangles. Arrow icons: textures/gui/bank_output_arrow.png and bank_input_arrow.png (16x16).
+ * Left: charge bar of the whole bank. Top row: Max Output field + output redstone button, charge slot.
+ * Bottom row: Max Input field + input redstone button, drain slot.
+ */
 public class BankScreen extends AbstractContainerScreen<BankMenu> {
-    private static final int BAR_X = 8;
-    private static final int BAR_Y = 18;
-    private static final int BAR_W = 16;
-    private static final int BAR_H = 66;
-    private static final int INFO_X = 62;
+    private static final ResourceLocation TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(PowerCables.MOD_ID, "textures/gui/power_bank.png");
+    private static final ResourceLocation OUTPUT_ARROW =
+            ResourceLocation.fromNamespaceAndPath(PowerCables.MOD_ID, "textures/gui/bank_output_arrow.png");
+    private static final ResourceLocation INPUT_ARROW =
+            ResourceLocation.fromNamespaceAndPath(PowerCables.MOD_ID, "textures/gui/bank_input_arrow.png");
 
-    private final List<Button> faceButtons = new ArrayList<>();
-    private Button inputButton;
-    private Button outputButton;
-    private Button barButton;
+    private static final int BAR_X0 = 8;
+    private static final int BAR_Y0 = 20;
+    private static final int BAR_X1 = 28;
+    private static final int BAR_Y1 = 88;
+    private static final int BAR_COLOR_TOP = 0xFFC060FF;
+    private static final int BAR_COLOR_BOTTOM = 0xFF6A1FA0;
+
+    /** Max Input box / button = input (bottom row), Max Output box / button = output (top row). */
+    private static final MachineControls.Layout LAYOUT = new MachineControls.Layout(
+            73, 76, 68,     // Max Input box
+            73, 45, 67,     // Max Output box
+            146, 69,        // input redstone button
+            146, 38,        // output redstone button
+            false);
+
+    private MachineControls controls;
+    private boolean hasTexture;
 
     public BankScreen(BankMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 219;
-        this.inventoryLabelY = 126;
+        this.imageHeight = 186;
+        this.titleLabelX = 7;
+        this.titleLabelY = 6;
+        this.inventoryLabelX = 8;
+        this.inventoryLabelY = 92;
     }
 
     @Override
     protected void init() {
         super.init();
-        faceButtons.clear();
-        Direction[] faces = Direction.values();
-        for (int i = 0; i < faces.length; i++) {
-            final int id = BankMenu.BUTTON_CYCLE_FACE + i;
-            Button button = addRenderableWidget(Button.builder(Component.empty(),
-                    b -> press(id))
-                    .bounds(leftPos + 8 + i * 27, topPos + 88, 26, 16).build());
-            faceButtons.add(button);
-        }
-        inputButton = addRenderableWidget(Button.builder(Component.empty(), b -> press(BankMenu.BUTTON_INPUT_CONTROL))
-                .bounds(leftPos + 8, topPos + 107, 52, 16).build());
-        outputButton = addRenderableWidget(Button.builder(Component.empty(), b -> press(BankMenu.BUTTON_OUTPUT_CONTROL))
-                .bounds(leftPos + 62, topPos + 107, 52, 16).build());
-        barButton = addRenderableWidget(Button.builder(Component.empty(), b -> press(BankMenu.BUTTON_TOGGLE_BAR))
-                .bounds(leftPos + 116, topPos + 107, 52, 16).build());
-        refreshButtons();
+        hasTexture = Minecraft.getInstance().getResourceManager().getResource(TEXTURE).isPresent();
+        controls = new MachineControls(font, menu.pos(), "FE/t",
+                () -> menu.value(BankMenu.VALUE_IN_LIMIT), () -> menu.value(BankMenu.VALUE_OUT_LIMIT),
+                () -> menu.value(BankMenu.VALUE_MAX_IO),
+                () -> menu.bank() == null ? RedstoneControl.IGNORED : menu.bank().inputControl(),
+                () -> menu.bank() == null ? RedstoneControl.IGNORED : menu.bank().outputControl())
+                .layout(LAYOUT);
+        controls.init(leftPos, topPos, w -> addRenderableWidget((AbstractWidget) w),
+                () -> press(BankMenu.BUTTON_INPUT_CONTROL), () -> press(BankMenu.BUTTON_OUTPUT_CONTROL));
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        return controls.keyPressed(key, scan, modifiers) || super.keyPressed(key, scan, modifiers);
+    }
+
+    @Override
+    public void removed() {
+        controls.commit();
+        super.removed();
     }
 
     private void press(int id) {
@@ -65,110 +90,81 @@ public class BankScreen extends AbstractContainerScreen<BankMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
-        refreshButtons();
-    }
-
-    private void refreshButtons() {
-        refreshControlButtons();
-        Direction[] faces = Direction.values();
-        for (int i = 0; i < faceButtons.size(); i++) {
-            Direction face = faces[i];
-            Button button = faceButtons.get(i);
-            IoMode mode = menu.mode(face);
-            Component faceName = Component.translatable("direction.powercables." + face.getSerializedName());
-            if (mode == null) {
-                button.active = false;
-                button.setMessage(Component.literal(faceLetter(face) + ":-"));
-                button.setTooltip(Tooltip.create(Component.translatable("gui.powercables.face_internal", faceName)));
-            } else {
-                button.active = true;
-                button.setMessage(Component.literal(faceLetter(face) + ":").append(Component.translatable(mode.shortKey())));
-                button.setTooltip(Tooltip.create(Component.translatable("gui.powercables.face_mode", faceName,
-                        Component.translatable(mode.translationKey()))));
-            }
-        }
-    }
-
-    private static Component controlShort(RedstoneControl control) {
-        return Component.translatable("redstone_control.powercables.short." + control.name().toLowerCase(Locale.ROOT));
-    }
-
-    private void refreshControlButtons() {
-        StorageBankBlockEntity bank = menu.bank();
-        if (bank == null || inputButton == null) {
-            return;
-        }
-        inputButton.setMessage(Component.translatable("gui.powercables.input_short", controlShort(bank.inputControl())));
-        inputButton.setTooltip(Tooltip.create(Component.translatable("gui.powercables.input_control",
-                Component.translatable(bank.inputControl().translationKey()))));
-        outputButton.setMessage(Component.translatable("gui.powercables.output_short", controlShort(bank.outputControl())));
-        outputButton.setTooltip(Tooltip.create(Component.translatable("gui.powercables.output_control",
-                Component.translatable(bank.outputControl().translationKey()))));
-        barButton.setMessage(Component.translatable("gui.powercables.bar_short",
-                Component.translatable(bank.showBar() ? "gui.powercables.on" : "gui.powercables.off")));
-        barButton.setTooltip(Tooltip.create(Component.translatable("gui.powercables.bar_hint")));
-    }
-
-    private static String faceLetter(Direction face) {
-        return Component.translatable("direction.powercables.short." + face.getSerializedName()).getString();
+        controls.tick();
     }
 
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
-        g.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xFF2B2B2B);
-        g.fill(leftPos + 1, topPos + 1, leftPos + imageWidth - 1, topPos + imageHeight - 1, 0xFFC6C6C6);
-        for (Slot slot : menu.slots) {
-            g.fill(leftPos + slot.x - 1, topPos + slot.y - 1, leftPos + slot.x + 17, topPos + slot.y + 17, 0xFF373737);
-            g.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0xFF8B8B8B);
+        if (hasTexture) {
+            g.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+        } else {
+            drawPlainBackground(g);
         }
-        // energy bar of the whole bank (all connected blocks)
-        int x0 = leftPos + BAR_X;
-        int y0 = topPos + BAR_Y;
-        g.fill(x0 - 1, y0 - 1, x0 + BAR_W + 1, y0 + BAR_H + 1, 0xFF373737);
-        g.fill(x0, y0, x0 + BAR_W, y0 + BAR_H, 0xFF1A1A1A);
+        // charge bar of the whole bank (all connected blocks)
+        int x0 = leftPos + BAR_X0;
+        int y0 = topPos + BAR_Y0;
+        int x1 = leftPos + BAR_X1;
+        int y1 = topPos + BAR_Y1;
+        g.fill(x0, y0, x1, y1, 0x80000000);
+        int height = BAR_Y1 - BAR_Y0;
         long energy = menu.value(BankMenu.VALUE_ENERGY);
         long capacity = Math.max(1L, menu.value(BankMenu.VALUE_CAPACITY));
-        int filled = (int) Math.min(BAR_H, energy * BAR_H / capacity);
+        int filled = (int) Math.min(height, energy * height / capacity);
         if (energy > 0 && filled == 0) {
             filled = 1;
         }
-        g.fillGradient(x0, y0 + BAR_H - filled, x0 + BAR_W, y0 + BAR_H, 0xFFFF4040, 0xFF801010);
-        // arrows between the item slots and the bar
-        g.drawString(font, "\u2190", leftPos + 25, topPos + 24, 0xFF404040, false);
-        g.drawString(font, "\u2192", leftPos + 25, topPos + 60, 0xFF404040, false);
+        if (filled > 0) {
+            g.fillGradient(x0, y1 - filled, x1, y1, BAR_COLOR_TOP, BAR_COLOR_BOTTOM);
+        }
+        g.blit(OUTPUT_ARROW, leftPos + 31, topPos + 40, 0, 0, 16, 16, 16, 16);
+        g.blit(INPUT_ARROW, leftPos + 31, topPos + 71, 0, 0, 16, 16, 16, 16);
+    }
+
+    /** Vanilla-like panel and slots, used until textures/gui/power_bank.png exists. */
+    private void drawPlainBackground(GuiGraphics g) {
+        int l = leftPos;
+        int t = topPos;
+        int r = leftPos + imageWidth;
+        int b = topPos + imageHeight;
+        g.fill(l, t, r, b, 0xFF000000);
+        g.fill(l + 1, t + 1, r - 1, b - 1, 0xFFFFFFFF);
+        g.fill(l + 3, t + 3, r - 1, b - 1, 0xFF555555);
+        g.fill(l + 3, t + 3, r - 3, b - 3, 0xFFC6C6C6);
+        for (Slot slot : menu.slots) {
+            int x = leftPos + slot.x;
+            int y = topPos + slot.y;
+            g.fill(x - 1, y - 1, x + 17, y + 17, 0xFF373737);
+            g.fill(x, y, x + 17, y + 17, 0xFFFFFFFF);
+            g.fill(x, y, x + 16, y + 16, 0xFF8B8B8B);
+        }
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         super.renderLabels(g, mouseX, mouseY);
-        Component drain = Component.translatable("gui.powercables.drain");
-        Component charge = Component.translatable("gui.powercables.charge");
-        g.drawString(font, drain, 40 - font.width(drain) / 2, 38, 0x404040, false);
-        g.drawString(font, charge, 40 - font.width(charge) / 2, 74, 0x404040, false);
-
         long energy = menu.value(BankMenu.VALUE_ENERGY);
         long capacity = Math.max(1L, menu.value(BankMenu.VALUE_CAPACITY));
-        int y = 18;
-        for (Component line : List.of(
-                Component.literal(compact(energy) + " / " + compact(capacity) + " FE"),
-                Component.translatable("gui.powercables.percent", (int) Math.min(100L, energy * 100L / capacity)),
-                Component.translatable("gui.powercables.rate_in", compact(menu.value(BankMenu.VALUE_LAST_IN))),
-                Component.translatable("gui.powercables.rate_out", compact(menu.value(BankMenu.VALUE_LAST_OUT))),
-                Component.translatable("gui.powercables.max_io", compact(menu.value(BankMenu.VALUE_MAX_IO))),
-                Component.translatable("gui.powercables.blocks", menu.value(BankMenu.VALUE_BLOCKS)))) {
-            g.drawString(font, line, INFO_X, y, 0x202020, false);
-            y += 11;
-        }
+        g.drawString(font, Component.translatable("gui.powercables.bank_charge_level",
+                (int) Math.min(100L, energy * 100L / capacity)), 32, 16, 0x404040, false);
+        g.drawString(font, Component.translatable("gui.powercables.bank_stored",
+                compact(energy), compact(menu.value(BankMenu.VALUE_CAPACITY))), 31, 26, 0x404040, false);
+        g.drawString(font, Component.translatable("gui.powercables.bank_max_output"), 74, 36, 0x404040, false);
+        g.drawString(font, Component.translatable("gui.powercables.bank_max_input"), 74, 66, 0x404040, false);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        int x0 = leftPos + BAR_X;
-        int y0 = topPos + BAR_Y;
-        if (mouseX >= x0 && mouseX < x0 + BAR_W && mouseY >= y0 && mouseY < y0 + BAR_H) {
-            g.renderTooltip(font, Component.translatable("gui.powercables.energy_exact",
-                    fmt(menu.value(BankMenu.VALUE_ENERGY)), fmt(menu.value(BankMenu.VALUE_CAPACITY))), mouseX, mouseY);
+        controls.renderIcons(g);
+        if (mouseX >= leftPos + BAR_X0 && mouseX < leftPos + BAR_X1 && mouseY >= topPos + BAR_Y0 && mouseY < topPos + BAR_Y1) {
+            g.renderComponentTooltip(font, List.of(
+                    Component.translatable("gui.powercables.energy_exact",
+                            fmt(menu.value(BankMenu.VALUE_ENERGY)), fmt(menu.value(BankMenu.VALUE_CAPACITY))),
+                    Component.translatable("gui.powercables.rate_in", compact(menu.value(BankMenu.VALUE_LAST_IN))),
+                    Component.translatable("gui.powercables.rate_out", compact(menu.value(BankMenu.VALUE_LAST_OUT))),
+                    Component.translatable("gui.powercables.max_io", compact(menu.value(BankMenu.VALUE_MAX_IO))),
+                    Component.translatable("gui.powercables.blocks", menu.value(BankMenu.VALUE_BLOCKS))),
+                    mouseX, mouseY);
         } else if (hoveredSlot != null && !hoveredSlot.hasItem() && hoveredSlot.index < 2) {
             g.renderTooltip(font, Component.translatable(hoveredSlot.index == StorageBankBlockEntity.SLOT_DISCHARGE
                     ? "gui.powercables.drain_hint" : "gui.powercables.charge_hint"), mouseX, mouseY);

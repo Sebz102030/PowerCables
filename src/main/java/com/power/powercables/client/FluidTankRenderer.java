@@ -60,23 +60,22 @@ public class FluidTankRenderer implements BlockEntityRenderer<FluidTankBlockEnti
             if (io != null) {
                 StorageBankRenderer.renderModel(poseStack, buffers, io, light);
             }
-            if (face.getAxis().isHorizontal() && tank.showBar()) {
-                if (below < 0) {
-                    below = count(level, pos, Direction.DOWN);
-                    above = count(level, pos, Direction.UP);
-                }
+            if (face.getAxis().isHorizontal() && tank.showBar(face)) {
+                // only the neighbours that also show the bar on this face join this bar (per block, per side)
+                below = count(level, pos, Direction.DOWN, face);
+                above = count(level, pos, Direction.UP, face);
                 renderBar(poseStack, buffers, below, above, tank.fill(), tank.displayFluid(), light);
             }
             poseStack.popPose();
         }
     }
 
-    private static int count(Level level, BlockPos pos, Direction dir) {
+    private static int count(Level level, BlockPos pos, Direction dir, Direction face) {
         int count = 0;
         BlockPos.MutableBlockPos cursor = pos.mutable();
         while (count < MAX_COLUMN) {
             cursor.move(dir);
-            if (!(level.getBlockState(cursor).getBlock() instanceof FluidTankBlock)) {
+            if (!(level.getBlockEntity(cursor) instanceof FluidTankBlockEntity other) || !other.showBar(face) || other.isInternalFace(face)) {
                 break;
             }
             count++;

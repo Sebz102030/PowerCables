@@ -20,6 +20,28 @@ public class StorageBankBlockItem extends BlockItem {
         super(block, properties);
     }
 
+    /** Item bar (like durability): energy stored compared to the tier capacity. Shown always, also when empty. */
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return getBlock() instanceof StorageBankBlock;
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        if (!(getBlock() instanceof StorageBankBlock bank)) {
+            return 0;
+        }
+        long stored = stack.getOrDefault(ModDataComponents.STORED_ENERGY.get(), 0L);
+        long capacity = Math.max(1L, bank.tier().capacity());
+        int width = (int) Math.min(13L, stored * 13L / capacity);
+        return stored > 0 && width == 0 ? 1 : width;
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return 0xB040FF; // purple like the bar on the block
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         if (!(getBlock() instanceof StorageBankBlock bank)) {
