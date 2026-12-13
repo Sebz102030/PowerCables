@@ -181,7 +181,9 @@ public class FluidTankBlock extends BaseEntityBlock {
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
         // buckets and other fluid containers: fill / empty them directly (the redstone controls still apply)
-        if (FluidTankBlockEntity.isFluidContainer(stack)) {
+        // a tank item is placed (to build the multiblock), not used as a bucket
+        if (FluidTankBlockEntity.isFluidContainer(stack)
+                && !(stack.getItem() instanceof com.power.powercables.item.FluidTankBlockItem)) {
             IFluidHandler handler = be.getFluidHandler(null);
             if (handler != null && FluidUtil.interactWithFluidHandler(player, hand, handler)) {
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);

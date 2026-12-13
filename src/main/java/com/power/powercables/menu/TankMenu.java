@@ -37,6 +37,9 @@ public class TankMenu extends AbstractContainerMenu {
     /** Side modes and the bar are set with the wrench on the block; the GUI only has the redstone controls. */
     public static final int BUTTON_INPUT_CONTROL = 6;
     public static final int BUTTON_OUTPUT_CONTROL = 7;
+    /** Click on the level bar with a container on the cursor: 8 = fill the container with 1 bucket, 9 = empty 1 bucket into the tank. */
+    public static final int BUTTON_BAR_FILL_ITEM = 8;
+    public static final int BUTTON_BAR_EMPTY_ITEM = 9;
 
     private final BlockPos pos;
     @Nullable
@@ -164,6 +167,10 @@ public class TankMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (tank != null && (id == BUTTON_BAR_FILL_ITEM || id == BUTTON_BAR_EMPTY_ITEM)) {
+            barClick(player, id == BUTTON_BAR_FILL_ITEM);
+            return true;
+        }
         if (tank != null && id == BUTTON_INPUT_CONTROL) {
             tank.cycleInputControl();
             return true;
@@ -173,6 +180,35 @@ public class TankMenu extends AbstractContainerMenu {
             return true;
         }
         return false;
+    }
+
+    /** Moves exactly 1 bucket between the tank and ONE container on the cursor (extra containers stay on the cursor). */
+    private void barClick(Player player, boolean fillItem) {
+        ItemStack carried = getCarried();
+        if (carried.isEmpty() || tank == null) {
+            return;
+        }
+        net.neoforged.neoforge.fluids.capability.IFluidHandler handler = tank.getFluidHandler(null);
+        if (handler == null) {
+            return;
+        }
+        ItemStack one = carried.copyWithCount(1);
+        net.neoforged.neoforge.fluids.FluidActionResult result = fillItem
+                ? net.neoforged.neoforge.fluids.FluidUtil.tryFillContainer(one, handler, 1000, player, true)
+                : net.neoforged.neoforge.fluids.FluidUtil.tryEmptyContainer(one, handler, 1000, player, true);
+        if (!result.isSuccess()) {
+            return;
+        }
+        ItemStack changed = result.getResult();
+        if (carried.getCount() == 1) {
+            setCarried(changed);
+        } else {
+            carried.shrink(1);
+            if (!player.getInventory().add(changed)) {
+                player.drop(changed, false);
+            }
+        }
+        broadcastChanges();
     }
 
     /** Server: max input / output typed into the GUI fields (see MachineLimitPayload). */

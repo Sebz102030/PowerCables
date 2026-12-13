@@ -89,8 +89,8 @@ final class MachineControls {
                 }
             }
         };
-        box.setMaxLength(12);
-        box.setFilter(text -> text.chars().allMatch(Character::isDigit));
+        box.setMaxLength(20);
+        box.setFilter(text -> text.chars().allMatch(c -> Character.isDigit(c) || c == ','));
         box.setTooltip(Tooltip.create(Component.translatable("gui.powercables.limit_hint", unit)));
         return box;
     }
@@ -101,10 +101,10 @@ final class MachineControls {
             return;
         }
         if (!inBox.isFocused()) {
-            inBox.setValue(Long.toString(currentIn.getAsLong()));
+            inBox.setValue(withCommas(currentIn.getAsLong()));
         }
         if (!outBox.isFocused()) {
-            outBox.setValue(Long.toString(currentOut.getAsLong()));
+            outBox.setValue(withCommas(currentOut.getAsLong()));
         }
         inButton.setTooltip(Tooltip.create(Component.translatable("gui.powercables.input_control",
                 Component.translatable(inControl.get().translationKey()))));
@@ -112,7 +112,14 @@ final class MachineControls {
                 Component.translatable(outControl.get().translationKey()))));
     }
 
-    private static long parse(String text, long max) {
+    /** 1000000 -> "1,000,000" */
+    static String withCommas(long value) {
+        return String.format(java.util.Locale.ROOT, "%,d", value);
+    }
+
+    /** Commas are ignored, so "1,000,000" and "1000000" are the same. */
+    private static long parse(String typed, long max) {
+        String text = typed.replace(",", "");
         if (text.isEmpty()) {
             return Long.MAX_VALUE;
         }

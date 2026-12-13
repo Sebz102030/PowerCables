@@ -23,6 +23,7 @@ public class ModItemModels extends ItemModelProvider {
         basicItem(Ae2Items.STORAGE_CONNECT_INTERFACE.get());
         basicItem(ModItems.SPEED_UPGRADE.get());
         basicItem(ModItems.BASIC_FILTER.get());
+        basicItem(ModItems.FLUID_FILTER.get());
         basicItem(ModItems.ADVANCED_FILTER.get());
         basicItem(ModItems.QUANTUM_FILTER.get());
         for (var conduit : ModItems.CONDUITS.values()) {

@@ -18,17 +18,40 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-/** Basic (9 slots), advanced (18) and quantum (36) item filter. Right-click to edit. */
+/**
+ * Basic (9 slots), advanced (18) and quantum (36) item filter, and the fluid filter (9 slots, set with filled
+ * containers such as buckets). Right-click to edit. Stacks to 16 (only with the same contents); a conduit side holds 1.
+ */
 public class FilterItem extends Item {
+    public static final int MAX_STACK = 16;
     private final int slots;
+    private final boolean fluid;
 
     public FilterItem(int slots, Properties properties) {
-        super(properties.stacksTo(1));
+        this(slots, false, properties);
+    }
+
+    public FilterItem(int slots, boolean fluid, Properties properties) {
+        super(properties.stacksTo(MAX_STACK));
         this.slots = slots;
+        this.fluid = fluid;
     }
 
     public int slots() {
         return slots;
+    }
+
+    /** True for the fluid filter (fluid conduits), false for item filters (item conduits). */
+    public boolean fluid() {
+        return fluid;
+    }
+
+    public static boolean isItemFilter(ItemStack stack) {
+        return stack.getItem() instanceof FilterItem filter && !filter.fluid();
+    }
+
+    public static boolean isFluidFilter(ItemStack stack) {
+        return stack.getItem() instanceof FilterItem filter && filter.fluid();
     }
 
     @Override

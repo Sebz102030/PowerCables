@@ -50,8 +50,8 @@ public class ConduitConfigScreen extends AbstractContainerScreen<ConduitConfigMe
         return bundle == null ? null : bundle.getConduit(menu.kind());
     }
 
-    private static int step(int channel) {
-        return Math.floorMod(channel + (Screen.hasShiftDown() ? -1 : 1), CHANNELS);
+    private static int step(int channel, boolean backwards) {
+        return Math.floorMod(channel + (backwards ? -1 : 1), CHANNELS);
     }
 
     @Override
@@ -60,26 +60,26 @@ public class ConduitConfigScreen extends AbstractContainerScreen<ConduitConfigMe
         ConduitKind kind = menu.kind();
         int x = leftPos + 8;
         if (kind == ConduitKind.REDSTONE) {
-            inChannelButton = addRenderableWidget(Button.builder(Component.empty(), b -> {
+            inChannelButton = addRenderableWidget(new CycleButton(leftPos + 60, topPos + 20, 20, 20, back -> {
                 ConduitInstance c = conduit();
                 if (c != null) {
-                    send(ConduitBundleBlockEntity.ACTION_SET_CHANNEL, step(c.channel(menu.side())));
+                    send(ConduitBundleBlockEntity.ACTION_SET_CHANNEL, step(c.channel(menu.side()), back));
                 }
-            }).bounds(leftPos + 60, topPos + 20, 20, 20).build());
+            }));
         }
         if (kind == ConduitKind.ITEM) {
-            inChannelButton = addRenderableWidget(Button.builder(Component.empty(), b -> {
+            inChannelButton = addRenderableWidget(new CycleButton(leftPos + 30, topPos + 20, 20, 20, back -> {
                 ConduitInstance c = conduit();
                 if (c != null) {
-                    send(ConduitBundleBlockEntity.ACTION_SET_CHANNEL, step(c.channel(menu.side())));
+                    send(ConduitBundleBlockEntity.ACTION_SET_CHANNEL, step(c.channel(menu.side()), back));
                 }
-            }).bounds(leftPos + 30, topPos + 20, 20, 20).build());
-            outChannelButton = addRenderableWidget(Button.builder(Component.empty(), b -> {
+            }));
+            outChannelButton = addRenderableWidget(new CycleButton(leftPos + 84, topPos + 20, 20, 20, back -> {
                 ConduitInstance c = conduit();
                 if (c != null) {
-                    send(ConduitBundleBlockEntity.ACTION_SET_OUT_CHANNEL, step(c.outChannel(menu.side())));
+                    send(ConduitBundleBlockEntity.ACTION_SET_OUT_CHANNEL, step(c.outChannel(menu.side()), back));
                 }
-            }).bounds(leftPos + 84, topPos + 20, 20, 20).build());
+            }));
             priorityMinus = addRenderableWidget(Button.builder(Component.literal("-"), b -> {
                 ConduitInstance c = conduit();
                 if (c != null) {
@@ -173,8 +173,13 @@ public class ConduitConfigScreen extends AbstractContainerScreen<ConduitConfigMe
                 graphics.drawString(font, Component.translatable(c.control(menu.side()).translationKey()), 32, 98, text, false);
             }
         }
-        if (menu.kind() == ConduitKind.POWER || menu.kind() == ConduitKind.FLUID) {
-            graphics.drawWordWrap(font, Component.translatable("gui.powercables.wrench_hint"), 8, 22, imageWidth - 16, text);
+        if (menu.kind() == ConduitKind.FLUID) {
+            Component filter = Component.translatable("gui.powercables.fluid_filter");
+            int slotCentre = ConduitConfigMenu.SLOT_X + 8;
+            graphics.drawString(font, filter, Math.min(imageWidth - 4 - font.width(filter), slotCentre - font.width(filter) / 2),
+                    ConduitConfigMenu.FILTER_Y - 10, text, false);
+            graphics.drawWordWrap(font, Component.translatable("gui.powercables.fluid_filter_hint"), 8, 22,
+                    ConduitConfigMenu.SLOT_X - 16, text);
         }
     }
 

@@ -49,5 +49,14 @@ public class PowerCables {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK,
                 ModBlockEntities.FLUID_TANK.get(),
                 (be, side) -> be.getFluidHandler(side));
+        // fluid tank items hold their fluid in STORED_FLUID: buckets / pipes / other mods can fill and empty them
+        for (var entry : com.power.powercables.registry.ModItems.FLUID_TANKS.entrySet()) {
+            com.power.powercables.tank.TankTier tier = entry.getKey();
+            event.registerItem(Capabilities.FluidHandler.ITEM,
+                    (stack, ctx) -> new net.neoforged.neoforge.fluids.capability.templates.FluidHandlerItemStack(
+                            com.power.powercables.registry.ModDataComponents.STORED_FLUID, stack,
+                            (int) Math.min(Integer.MAX_VALUE, tier.capacity())),
+                    entry.getValue().get());
+        }
     }
 }

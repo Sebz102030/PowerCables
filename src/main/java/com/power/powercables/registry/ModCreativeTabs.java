@@ -31,6 +31,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.BASIC_FILTER.get());
                         output.accept(ModItems.ADVANCED_FILTER.get());
                         output.accept(ModItems.QUANTUM_FILTER.get());
+                        output.accept(ModItems.FLUID_FILTER.get());
                         output.accept(ModItems.WRENCH.get());
                         // AE2-only items appear only when the AE2 module registered them and is enabled
                         CompatContent.fillTab(output);

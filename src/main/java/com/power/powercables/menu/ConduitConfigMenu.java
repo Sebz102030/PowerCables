@@ -40,7 +40,8 @@ public class ConduitConfigMenu extends AbstractContainerMenu {
         addSlot(new Slot(container, 0, SLOT_X, FILTER_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof FilterItem;
+                return ConduitConfigMenu.this.kind == ConduitKind.FLUID ? FilterItem.isFluidFilter(stack)
+                        : FilterItem.isItemFilter(stack);
             }
 
             @Override
@@ -50,7 +51,7 @@ public class ConduitConfigMenu extends AbstractContainerMenu {
 
             @Override
             public boolean isActive() {
-                return ConduitConfigMenu.this.kind == ConduitKind.ITEM;
+                return ConduitConfigMenu.this.kind == ConduitKind.ITEM || ConduitConfigMenu.this.kind == ConduitKind.FLUID;
             }
         });
         addSlot(new Slot(container, 1, SLOT_X, UPGRADE_Y) {
@@ -106,11 +107,13 @@ public class ConduitConfigMenu extends AbstractContainerMenu {
         } else {
             boolean moved = false;
             if (kind == ConduitKind.ITEM) {
-                if (stack.getItem() instanceof FilterItem && !slots.get(0).hasItem()) {
+                if (FilterItem.isItemFilter(stack) && !slots.get(0).hasItem()) {
                     moved = moveItemStackTo(stack, 0, 1, false);
                 } else if (stack.is(ModItems.SPEED_UPGRADE.get())) {
                     moved = moveItemStackTo(stack, 1, 2, false);
                 }
+            } else if (kind == ConduitKind.FLUID && FilterItem.isFluidFilter(stack) && !slots.get(0).hasItem()) {
+                moved = moveItemStackTo(stack, 0, 1, false);
             }
             if (!moved) {
                 return ItemStack.EMPTY;

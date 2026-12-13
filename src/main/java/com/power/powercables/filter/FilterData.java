@@ -43,6 +43,70 @@ public record FilterData(List<ItemStack> items, boolean whitelist, boolean match
         return whitelist == found;
     }
 
+    /**
+     * Records compare lists of ItemStacks by identity, so two filters with the same contents would never stack.
+     * Compare the ghost items by item + components instead.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof FilterData other) || whitelist != other.whitelist || matchComponents != other.matchComponents
+                || items.size() != other.items.size()) {
+            return false;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (!ItemStack.isSameItemSameComponents(items.get(i), other.items.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public int hashCode() {
+        int hash = (whitelist ? 1 : 0) * 31 + (matchComponents ? 1 : 0);
+        for (ItemStack stack : items) {
+            hash = hash * 31 + ItemStack.hashItemAndComponents(stack);
+        }
+        return hash;
+    }
+
+    /** The fluid a ghost item stands for (fluid filters store filled containers such as a water bucket). */
+    public static net.neoforged.neoforge.fluids.FluidStack fluidOf(ItemStack ghost) {
+        return net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(ghost)
+                .orElse(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
+    }
+
+    /** Fluid version of test(): an empty filter lets every fluid through. */
+    public boolean testFluid(net.neoforged.neoforge.fluids.FluidStack candidate) {
+        if (items.isEmpty()) {
+            return true;
+        }
+        boolean found = false;
+        for (ItemStack ghost : items) {
+            net.neoforged.neoforge.fluids.FluidStack fluid = fluidOf(ghost);
+            boolean same = !fluid.isEmpty() && (matchComponents
+                    ? net.neoforged.neoforge.fluids.FluidStack.isSameFluidSameComponents(fluid, candidate)
+                    : net.neoforged.neoforge.fluids.FluidStack.isSameFluid(fluid, candidate));
+            if (same) {
+                found = true;
+                break;
+            }
+        }
+        return whitelist == found;
+    }
+
+    /** @param filterStack the fluid filter stored in a conduit side (may be empty = no filter) */
+    public static boolean allowsFluid(ItemStack filterStack, net.neoforged.neoforge.fluids.FluidStack candidate) {
+        if (filterStack.isEmpty()) {
+            return true;
+        }
+        FilterData data = filterStack.get(ModDataComponents.FILTER_DATA.get());
+        return data == null || data.testFluid(candidate);
+    }
+
     /** @param filterStack the filter item stored in a conduit side (may be empty = no filter) */
     public static boolean allows(ItemStack filterStack, ItemStack candidate) {
         if (filterStack.isEmpty()) {

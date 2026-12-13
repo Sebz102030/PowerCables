@@ -22,7 +22,9 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
  */
 public final class FluidNetwork extends ConduitNetwork {
     /** both = the side is Extract + Insert: it never sends to another Extract + Insert side (no ping-pong). */
-    private record Endpoint(BlockPos pos, BlockCapabilityCache<IFluidHandler, Direction> cache, int rate, boolean both) {
+    /** filter = fluid filter of that side (empty = everything). */
+    private record Endpoint(BlockPos pos, BlockCapabilityCache<IFluidHandler, Direction> cache, int rate, boolean both,
+                            net.minecraft.world.item.ItemStack filter) {
         @Nullable
         IFluidHandler handler() {
             return cache.getCapability();
@@ -59,7 +61,7 @@ public final class FluidNetwork extends ConduitNetwork {
                 BlockPos neighbour = bundle.getBlockPos().relative(dir);
                 Endpoint endpoint = new Endpoint(neighbour, BlockCapabilityCache.create(
                         Capabilities.FluidHandler.BLOCK, level, neighbour, dir.getOpposite()), rate,
-                        conduit.mode(dir) == SideMode.BOTH);
+                        conduit.mode(dir) == SideMode.BOTH, conduit.filter(dir));
                 if (conduit.mode(dir).canExtract()) {
                     extractors.add(endpoint);
                 }
@@ -87,7 +89,7 @@ public final class FluidNetwork extends ConduitNetwork {
                 continue;
             }
             int want = Math.min(source.rate(), remaining);
-            FluidStack available = from.drain(want, IFluidHandler.FluidAction.SIMULATE);
+            FluidStack available = simulateDrain(from, want, source.filter());
             if (available.isEmpty()) {
                 continue;
             }
@@ -101,7 +103,8 @@ public final class FluidNetwork extends ConduitNetwork {
             for (int i = 0; i < inserters.size() && total < available.getAmount(); i++) {
                 Endpoint target = inserters.get(i);
                 IFluidHandler to = target.handler();
-                if (to == null || target.pos().equals(source.pos()) || (source.both() && target.both())) {
+                if (to == null || target.pos().equals(source.pos()) || (source.both() && target.both())
+                        || !com.power.powercables.filter.FilterData.allowsFluid(target.filter(), available)) {
                     continue;
                 }
                 int room = Math.min(target.rate(), available.getAmount() - total);
@@ -143,5 +146,26 @@ public final class FluidNetwork extends ConduitNetwork {
             locked = FluidStack.EMPTY;
             idleTicks = 0;
         }
+    }
+
+    /**
+     * What the source would give: without a filter the first fluid it offers; with a fluid filter the first tank
+     * whose fluid the filter allows (so a filter can pick one fluid out of a multi-tank machine).
+     */
+    private static FluidStack simulateDrain(IFluidHandler from, int want, net.minecraft.world.item.ItemStack filter) {
+        if (filter.isEmpty()) {
+            return from.drain(want, IFluidHandler.FluidAction.SIMULATE);
+        }
+        for (int tank = 0; tank < from.getTanks(); tank++) {
+            FluidStack inTank = from.getFluidInTank(tank);
+            if (inTank.isEmpty() || !com.power.powercables.filter.FilterData.allowsFluid(filter, inTank)) {
+                continue;
+            }
+            FluidStack drained = from.drain(inTank.copyWithAmount(want), IFluidHandler.FluidAction.SIMULATE);
+            if (!drained.isEmpty()) {
+                return drained;
+            }
+        }
+        return FluidStack.EMPTY;
     }
 }

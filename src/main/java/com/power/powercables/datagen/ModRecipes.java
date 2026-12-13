@@ -97,6 +97,10 @@ public class ModRecipes extends RecipeProvider {
                 .requires(ModItems.ADVANCED_FILTER.get()).requires(Items.DIAMOND).requires(Items.REDSTONE)
                 .unlockedBy("has_advanced_filter", has(ModItems.ADVANCED_FILTER.get())).save(out);
 
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.FLUID_FILTER.get())
+                .requires(ModItems.BASIC_FILTER.get()).requires(Items.BUCKET)
+                .unlockedBy("has_basic_filter", has(ModItems.BASIC_FILTER.get())).save(out);
+
         buildAe2Recipes(out);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.WRENCH.get())

@@ -36,6 +36,15 @@ public interface IBundleExtension {
         return texture();
     }
 
+    /**
+     * For an end piece shape: the side it faces. The renderer then uses the model
+     * models/block/conduit/&lt;extension id&gt;_end.json (built on the north side) when that file exists.
+     */
+    @Nullable
+    default net.minecraft.core.Direction endSide(int index) {
+        return null;
+    }
+
     /** A bundle this extension tunnels the given conduit kind to (e.g. a quantum tunnel partner), or null. */
     @Nullable
     default ConduitBundleBlockEntity linkedBundle(ConduitKind kind) {

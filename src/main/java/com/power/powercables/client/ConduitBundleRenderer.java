@@ -141,6 +141,17 @@ public class ConduitBundleRenderer implements BlockEntityRenderer<ConduitBundleB
             }
             int index = shapeIndex.merge(part.extensionId(), 1, Integer::sum) - 1;
             IBundleExtension extension = bundle.getExtension(part.extensionId());
+            Direction endSide = extension == null ? null : extension.endSide(index);
+            if (endSide != null) {
+                BakedModel endModel = ConduitModels.getExtra(part.extensionId().getPath() + "_end");
+                if (endModel != null) {
+                    poseStack.pushPose();
+                    StorageBankRenderer.turnToFace(poseStack, endSide);
+                    StorageBankRenderer.renderModel(poseStack, buffers, endModel, light);
+                    poseStack.popPose();
+                    continue;
+                }
+            }
             ResourceLocation texture = extension == null ? null : extension.shapeTexture(index);
             if (texture == null) {
                 continue;

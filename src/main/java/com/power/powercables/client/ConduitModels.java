@@ -27,7 +27,14 @@ public final class ConduitModels {
     public static final String AE2_CONNECTOR = "ae2_connector";
     private static final String[] PARTS = {CORE, ARM, CONNECTOR, AE2_CONNECTOR};
 
+    /** Extra optional models (not per conduit type): end pieces of the ME conduits at fluix / dense cable. */
+    private static final String[] EXTRA = {"ae2_cable_end", "ae2_dense_cable_end"};
+
     private static final Set<ResourceLocation> PRESENT = new HashSet<>();
+
+    private static ResourceLocation extraId(String name) {
+        return ResourceLocation.fromNamespaceAndPath(PowerCables.MOD_ID, "block/conduit/" + name);
+    }
 
     private ConduitModels() {}
 
@@ -49,6 +56,13 @@ public final class ConduitModels {
                 }
             }
         }
+        for (String name : EXTRA) {
+            ResourceLocation id = extraId(name);
+            if (resources.getResource(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "models/" + id.getPath() + ".json")).isPresent()) {
+                event.register(ModelResourceLocation.standalone(id));
+                PRESENT.add(id);
+            }
+        }
         if (!PRESENT.isEmpty()) {
             PowerCables.LOGGER.info("Loaded {} custom conduit model(s)", PRESENT.size());
         }
@@ -61,6 +75,18 @@ public final class ConduitModels {
             return null;
         }
         ResourceLocation id = modelId(type.id(), part);
+        if (!PRESENT.contains(id)) {
+            return null;
+        }
+        ModelManager manager = Minecraft.getInstance().getModelManager();
+        BakedModel model = manager.getModel(ModelResourceLocation.standalone(id));
+        return model == manager.getMissingModel() ? null : model;
+    }
+
+    /** One of the EXTRA models (e.g. "ae2_cable_end"), or null when the file does not exist. */
+    @Nullable
+    static BakedModel getExtra(String name) {
+        ResourceLocation id = extraId(name);
         if (!PRESENT.contains(id)) {
             return null;
         }

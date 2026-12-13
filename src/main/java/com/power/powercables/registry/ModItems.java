@@ -47,6 +47,8 @@ public final class ModItems {
             ITEMS.register("advanced_filter", () -> new FilterItem(18, new Item.Properties()));
     public static final DeferredItem<FilterItem> QUANTUM_FILTER =
             ITEMS.register("quantum_filter", () -> new FilterItem(36, new Item.Properties()));
+    public static final DeferredItem<FilterItem> FLUID_FILTER =
+            ITEMS.register("fluid_filter", () -> new FilterItem(9, true, new Item.Properties()));
 
     static {
         for (ConduitType type : ConduitTypes.all()) {

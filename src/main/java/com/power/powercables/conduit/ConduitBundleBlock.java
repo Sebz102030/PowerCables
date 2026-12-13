@@ -144,6 +144,11 @@ public class ConduitBundleBlock extends BaseEntityBlock {
             if (conduit == null) {
                 return InteractionResult.PASS;
             }
+            if (kind == ConduitKind.POWER) {
+                // nothing to set in a GUI: power conduits are only changed with the wrench
+                player.displayClientMessage(Component.translatable("message.powercables.wrench_only"), true);
+                return InteractionResult.CONSUME;
+            }
             Component title = Component.translatable("gui.powercables.conduit_config_title",
                     ModItems.conduitItem(conduit.type()).get().getDescription(),
                     Component.translatable("direction.powercables." + side.getSerializedName()));

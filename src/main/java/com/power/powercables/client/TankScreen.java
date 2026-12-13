@@ -74,6 +74,18 @@ public class TankScreen extends AbstractContainerScreen<TankMenu> {
                 () -> press(TankMenu.BUTTON_INPUT_CONTROL), () -> press(TankMenu.BUTTON_OUTPUT_CONTROL));
     }
 
+    /** Container on the cursor + click on the bar: left = put 1 bucket into the tank, right = take 1 bucket out. */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if ((button == 0 || button == 1) && !menu.getCarried().isEmpty()
+                && mouseX >= leftPos + BAR_X0 && mouseX < leftPos + BAR_X1
+                && mouseY >= topPos + BAR_Y0 && mouseY < topPos + BAR_Y1) {
+            press(button == 1 ? TankMenu.BUTTON_BAR_FILL_ITEM : TankMenu.BUTTON_BAR_EMPTY_ITEM);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         return controls.keyPressed(key, scan, modifiers) || super.keyPressed(key, scan, modifiers);
@@ -195,7 +207,8 @@ public class TankScreen extends AbstractContainerScreen<TankMenu> {
                     Component.translatable("gui.powercables.tank_rate_in", compact(menu.value(TankMenu.VALUE_LAST_IN))),
                     Component.translatable("gui.powercables.tank_rate_out", compact(menu.value(TankMenu.VALUE_LAST_OUT))),
                     Component.translatable("gui.powercables.tank_max_io", compact(menu.value(TankMenu.VALUE_MAX_IO))),
-                    Component.translatable("gui.powercables.blocks", menu.value(TankMenu.VALUE_BLOCKS))),
+                    Component.translatable("gui.powercables.blocks", menu.value(TankMenu.VALUE_BLOCKS)),
+                    Component.translatable("gui.powercables.tank_bar_hint")),
                     mouseX, mouseY);
         } else if (hoveredSlot != null && !hoveredSlot.hasItem() && hoveredSlot.index < 2) {
             g.renderTooltip(font, Component.translatable(hoveredSlot.index == FluidTankBlockEntity.SLOT_DRAIN

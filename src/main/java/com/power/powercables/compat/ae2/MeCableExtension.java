@@ -78,6 +78,8 @@ public final class MeCableExtension implements IBundleExtension, IInWorldGridNod
     @Nullable
     private ConduitBundleBlockEntity host;
     private int connectionMask;
+    /** Connected sides whose neighbour is an AE2 cable bus (fluix / dense cable): they get a closed end piece. */
+    private int endMask;
     private boolean created;
 
     private MeCableExtension(boolean dense) {
@@ -149,6 +151,13 @@ public final class MeCableExtension implements IBundleExtension, IInWorldGridNod
     }
 
     @Override
+    public void onNeighborChanged() {
+        if (created) {
+            updateConnectionMask();
+        }
+    }
+
+    @Override
     public void onRemoved() {
         onServerUnload();
     }
@@ -161,8 +170,21 @@ public final class MeCableExtension implements IBundleExtension, IInWorldGridNod
                 mask |= 1 << dir.ordinal();
             }
         }
-        if (mask != connectionMask) {
+        int ends = 0;
+        if (host != null && host.getLevel() != null) {
+            for (Direction dir : Direction.values()) {
+                if ((mask & (1 << dir.ordinal())) != 0) {
+                    net.minecraft.core.BlockPos next = host.getBlockPos().relative(dir);
+                    if (host.getLevel().isLoaded(next)
+                            && host.getLevel().getBlockEntity(next) instanceof appeng.api.parts.IPartHost) {
+                        ends |= 1 << dir.ordinal();
+                    }
+                }
+            }
+        }
+        if (mask != connectionMask || ends != endMask) {
             connectionMask = mask;
+            endMask = ends;
             if (host != null) {
                 host.extensionChanged();
             }
@@ -183,16 +205,67 @@ public final class MeCableExtension implements IBundleExtension, IInWorldGridNod
             if ((connectionMask & (1 << dir.ordinal())) == 0) {
                 continue;
             }
+            // towards an AE2 cable the arm stops at the end piece (E px thick at the block face)
+            double e = (endMask & (1 << dir.ordinal())) != 0 ? END : 0;
             shapes.add(switch (dir) {
-                case DOWN -> Block.box(a, 0, a, b, lo, b);
-                case UP -> Block.box(a, hi, a, b, 16, b);
-                case NORTH -> Block.box(a, a, 0, b, b, lo);
-                case SOUTH -> Block.box(a, a, hi, b, b, 16);
-                case WEST -> Block.box(0, a, a, lo, b, b);
-                case EAST -> Block.box(hi, a, a, 16, b, b);
+                case DOWN -> Block.box(a, e, a, b, lo, b);
+                case UP -> Block.box(a, hi, a, b, 16 - e, b);
+                case NORTH -> Block.box(a, a, e, b, b, lo);
+                case SOUTH -> Block.box(a, a, hi, b, b, 16 - e);
+                case WEST -> Block.box(e, a, a, lo, b, b);
+                case EAST -> Block.box(hi, a, a, 16 - e, b, b);
+            });
+        }
+        // closed end pieces (after all arms: see shapeTexture / endSide)
+        double c = a - 1.0;
+        double d = b + 1.0;
+        for (Direction dir : Direction.values()) {
+            if ((endMask & (1 << dir.ordinal())) == 0) {
+                continue;
+            }
+            shapes.add(switch (dir) {
+                case DOWN -> Block.box(c, 0, c, d, END, d);
+                case UP -> Block.box(c, 16 - END, c, d, 16, d);
+                case NORTH -> Block.box(c, c, 0, d, d, END);
+                case SOUTH -> Block.box(c, c, 16 - END, d, d, 16);
+                case WEST -> Block.box(0, c, c, END, d, d);
+                case EAST -> Block.box(16 - END, c, c, 16, d, d);
             });
         }
         return shapes;
+    }
+
+    /** Thickness (1/16 block) of the end piece where the ME conduit meets a fluix / dense cable. */
+    private static final double END = 2.0;
+
+    private int plainShapes() {
+        return 1 + Integer.bitCount(connectionMask);
+    }
+
+    /** End piece texture: textures/conduit/ae2_cable_end.png or ae2_dense_cable_end.png. */
+    @Override
+    public ResourceLocation shapeTexture(int index) {
+        if (index >= plainShapes()) {
+            return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id().getNamespace(),
+                    "textures/conduit/" + id().getPath() + "_end.png");
+        }
+        return texture();
+    }
+
+    /** The side of an end piece (for the optional model models/block/conduit/ae2_cable_end.json, built facing north). */
+    @Nullable
+    @Override
+    public Direction endSide(int index) {
+        int n = index - plainShapes();
+        if (n < 0) {
+            return null;
+        }
+        for (Direction dir : Direction.values()) {
+            if ((endMask & (1 << dir.ordinal())) != 0 && n-- == 0) {
+                return dir;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -206,6 +279,7 @@ public final class MeCableExtension implements IBundleExtension, IInWorldGridNod
         node.saveToNBT(nodeTag);
         tag.put("Node", nodeTag);
         tag.putByte("Mask", (byte) connectionMask);
+        tag.putByte("Ends", (byte) endMask);
     }
 
     @Override
@@ -214,5 +288,6 @@ public final class MeCableExtension implements IBundleExtension, IInWorldGridNod
             node.loadFromNBT(tag.getCompound("Node"));
         }
         connectionMask = tag.getByte("Mask") & 0x3F;
+        endMask = tag.getByte("Ends") & connectionMask;
     }
 }

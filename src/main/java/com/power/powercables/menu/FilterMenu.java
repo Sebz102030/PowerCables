@@ -52,6 +52,7 @@ public class FilterMenu extends AbstractContainerMenu {
     private final SimpleContainer ghost;
     private final int heldSlotIndex;
     private final int height;
+    private final boolean fluid;
 
     public FilterMenu(int id, Inventory inventory, InteractionHand hand) {
         super(ModMenus.FILTER.get(), id);
@@ -59,6 +60,7 @@ public class FilterMenu extends AbstractContainerMenu {
         this.player = inventory.player;
         this.filterStack = player.getItemInHand(hand);
         this.ghostCount = filterStack.getItem() instanceof FilterItem item ? item.slots() : 9;
+        this.fluid = FilterItem.isFluidFilter(filterStack);
         this.ghost = new SimpleContainer(ghostCount);
 
         FilterData data = filterStack.getOrDefault(ModDataComponents.FILTER_DATA.get(), FilterData.EMPTY);
@@ -99,8 +101,18 @@ public class FilterMenu extends AbstractContainerMenu {
         return data().matchComponents();
     }
 
-    private static boolean same(ItemStack a, ItemStack b, boolean matchComponents) {
+    private boolean same(ItemStack a, ItemStack b, boolean matchComponents) {
+        if (fluid) {
+            var fa = FilterData.fluidOf(a);
+            var fb = FilterData.fluidOf(b);
+            return matchComponents ? net.neoforged.neoforge.fluids.FluidStack.isSameFluidSameComponents(fa, fb)
+                    : net.neoforged.neoforge.fluids.FluidStack.isSameFluid(fa, fb);
+        }
         return matchComponents ? ItemStack.isSameItemSameComponents(a, b) : ItemStack.isSameItem(a, b);
+    }
+
+    public boolean isFluidFilter() {
+        return fluid;
     }
 
     /** Whether another ghost slot already holds the same item (with the current component matching). */
@@ -162,6 +174,9 @@ public class FilterMenu extends AbstractContainerMenu {
             }
             if (slotId < ghostCount) {
                 ItemStack carried = getCarried();
+                if (!carried.isEmpty() && fluid && FilterData.fluidOf(carried).isEmpty()) {
+                    return; // fluid filter: only filled containers (bucket of water, a tank with lava ...)
+                }
                 if (!carried.isEmpty() && isDuplicate(slotId, carried)) {
                     return; // already in the filter
                 }
